@@ -13,7 +13,9 @@ import { readSheet } from '@/lib/spreadsheet.js';
 const MAX_BYTES = 4 * 1024 * 1024; // hosts like Vercel refuse request bodies above about 4.5 MB
 const MAX_ROWS = 1000;
 const REG_STATUS = ['pending', 'confirmed', 'waitlisted', 'cancelled', 'attended'];
-const GUEST_STATUS = ['invited', 'confirmed', 'attended'];
+const GUEST_STATUS = ['invited', 'confirmed', 'attended', 'not_attended'];
+const guestStatus = (v) => { const t = String(v || '').trim().toLowerCase().replace(/[\s-]+/g, '_'); return t === 'yes' ? 'attended' : t === 'no' ? 'not_attended' : t; };
+const yes = (v) => /^(y|yes|true|1|cab)$/i.test(String(v || '').trim());
 
 async function loadEvent(formData) {
   const id = str(formData, 'event_id');
@@ -117,13 +119,19 @@ export async function importGuests(formData) {
     const line = { row: r._row, email, name };
     if (!name) { out.push({ ...line, result: 'skipped', note: 'No name' }); skipped++; continue; }
     if (email && !isEmail(email)) { out.push({ ...line, result: 'skipped', note: 'Email does not look right' }); skipped++; continue; }
-    const st = String(r.status || '').trim().toLowerCase();
+    const st = guestStatus(r.status);
     if (st && !GUEST_STATUS.includes(st)) { out.push({ ...line, result: 'skipped', note: `Unknown status "${r.status}"` }); skipped++; continue; }
     const company = String(r.company || '').trim();
     const key = email ? `e:${email}` : `n:${name.toLowerCase()}|${company.toLowerCase()}`;
     if (keys.has(key)) { out.push({ ...line, result: 'already', note: 'Already on the guest list' }); already++; continue; }
     keys.add(key);
-    await db.query('insert into guests (event_id, full_name, company, email, phone, status) values ($1,$2,$3,$4,$5,$6)', [e.id, name, company, email, String(r.phone || '').trim().slice(0, 40), st || 'invited']);
+    const side = /^host/i.test(String(r.side || '').trim()) ? 'host' : 'guest';
+    await db.query(
+      `insert into guests (event_id, full_name, company, email, phone, status, designation, invited_by, side, needs_cab, pickup_address, drop_address, absence_reason)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+      [e.id, name, company, email, String(r.phone || '').trim().slice(0, 40), st || 'invited', String(r.job_title || '').trim().slice(0, 80), String(r.invited_by || '').trim().slice(0, 80), side,
+        yes(r.cab), String(r.pickup || '').trim().slice(0, 300), String(r.drop || '').trim().slice(0, 300), String(r.reason || '').trim().slice(0, 200)]
+    );
     created++;
   }
   const summary = { total: sheet.rows.length, created, already, skipped, ignored: sheet.ignored, rows: out.filter((x) => x.result !== 'created').slice(0, 300) };

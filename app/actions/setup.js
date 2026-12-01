@@ -41,7 +41,7 @@ export async function saveAsTemplate(formData) {
   const e = await eventById(str(formData, 'event_id'));
   const actor = await guard('event.create');
   const name = str(formData, 'template_name').slice(0, 60);
-  if (!name) redirect(bk(e, formData, 'setup', { error: 'Please give the template a name.' }));
+  if (!name) redirect(bk(e, formData, null, { error: 'Please give the template a name.' }));
   const org = await getOrg();
   const settings = await templateFromEvent(db, e);
   const row = await db.one(
@@ -51,7 +51,7 @@ export async function saveAsTemplate(formData) {
     [org.id, name, JSON.stringify(settings), actor.id]
   );
   await audit(db, actor.id, 'template.saved', 'event_template', row.id, { name, from_event: e.id });
-  redirect(bk(e, formData, 'setup', { notice: row.is_new ? `Saved as the template "${name}". You can start a new event from it on the Events page.` : `The template "${name}" was updated.` }));
+  redirect(bk(e, formData, null, { notice: row.is_new ? `Saved as the template "${name}". You can start a new event from it on the Events page.` : `The template "${name}" was updated.` }));
 }
 
 export async function addLandingLink(formData) {

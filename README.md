@@ -94,6 +94,22 @@ Also: registration with a temporary password and forced change, attendee portal 
 
 **Sample events.** A local or demo database (and any production database started with `SEED_DEMO=1`) gets four sample events once: Product Launch Webinar (online), Annual Partner Conference 2027 (hybrid), Sharma Wedding Celebration (type Other, offline) and Leadership Off-site, Goa (offline), plus a "Hybrid conference" template. They are added only once, so deleting them keeps them deleted. A normal production database gets none.
 
+## Replacing the manager's Excel sheet (update 7)
+
+Eventrix now does what the manager's Excel workbook did by hand.
+
+**Task tracker.** Every plan task has a status (Pending, Initiated, Work in progress, Almost done, Done, Not required), a "depends on" note (Client, Vendor, Calling Team or a person) and an assignee. Every stage has a priority (1 to 4). The Plan tab shows how many tasks are in each status, how many are overdue and how many are due in the next 7 days. Done and Not required both count as finished.
+
+**Built-in template.** "Client event checklist (from Excel)" holds the manager's own list: 23 stages, about 170 tasks with who each depends on, and the 93-item event-flow checklist. Choose it under "Start from" when you create an event; every date is worked out from the event date (for example, venue tasks 45 days before). It is added once and you can edit or delete it. The short standard plan is still the default.
+
+**Event-day checklist.** A Checklist tab with three parts (Before the event, Event day, After the event). Items are grouped by section (Registration desk, Venue, Cab service...), each with an owner and a tick. "Use the standard checklist" fills an empty one.
+
+**Save as a template.** On the Plan tab, the Checklist tab and the Setup tab. It keeps the plan (stages, tasks, priorities, dependencies), the checklist, and the event's type, format and features.
+
+**Guests.** Each guest can have a designation, who invited them, Guest or Host, a cab flag, and a reason if they did not attend. The tab counts Attended, Not attended, Using a cab, Companies, Hosts arrived and Guests arrived by itself (the sheet used COUNTIF). Guests ticked "Cab" appear in a Cab pickup list with pick-up and drop addresses, and "Download for the cab vendor" gives the CSV that was sent to the cab company. The guest import accepts the manager's column names (Business Email, Mobile Number, Arrival Status Yes/No, Invited By, Type, Cab, Pickup Address, Drop Address). Needs migration `009_tracker_checklist`, which runs automatically on the first request.
+
+**Hosts tab.** Next to Guests there is a Hosts tab for your own side (the people hosting the event). It works like the guest list (contact details, arrival status, cab, reason if absent); the Type column moves someone between Guests and Hosts. Import and the cab pickup list stay on the Guests tab (the cab list includes hosts who need a cab).
+
 ## People database
 
 Admin, Owner and Super Admin get a **Database** item in the sidebar: one row per email address, built from every registration and every guest list across all events (cancelled and rejected registrations and guests without an email are left out). Filter by event, registered / guest list, attended or never attended, and contact status; search by name, email or company. **Download CSV** gives exactly what the filter shows. **Do not contact** marks a person across every event; they are hidden by default and left out of the CSV. Permissions: `database.view` and `database.export` (tick them for other roles on the Roles page). Guests now also carry a phone number; the guest import sheet is Name, Email, Phone, Company, Status.

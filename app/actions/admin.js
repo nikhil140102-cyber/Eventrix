@@ -10,7 +10,7 @@ import { hashPassword, randomPassword } from '@/lib/passwords.js';
 import { issueTemporaryLogin, setChosenPassword } from '@/lib/credentials.js';
 import { registerAttendee } from '@/lib/registration.js';
 import { appUrl, sendTemplate } from '@/lib/mail.js';
-import { seedStandardPlan } from '@/lib/plan.js';
+import { seedStandardPlan, TASK_STATUS, isFinished } from '@/lib/plan.js';
 import { formatFields, uniqueSlug } from '@/lib/eventfields.js';
 import { applyTemplate, cleanSettings } from '@/lib/templates.js';
 import { PERMISSIONS, SYSTEM_ROLES, LOCKED_ROLES, SUPER_ONLY } from '@/lib/catalog.js';
@@ -21,7 +21,7 @@ import { KINDS, presetFor, writeFeatures, kindOtherFrom } from '@/lib/features.j
 const VISIBILITY = ['hidden', 'names', 'names_company'];
 const EVENT_STATUS = ['draft', 'open', 'closed', 'archived'];
 const REG_STATUS = ['pending', 'confirmed', 'waitlisted', 'cancelled', 'attended', 'rejected'];
-const TABS = ['registrations', 'guests', 'agenda', 'contacts', 'polls', 'feedback', 'plan', 'email', 'setup', 'itinerary', 'travel', 'documents'];
+const TABS = ['checklist', 'registrations', 'guests', 'hosts', 'agenda', 'contacts', 'polls', 'feedback', 'plan', 'email', 'setup', 'itinerary', 'travel', 'documents'];
 
 async function eventById(id) {
   if (!isUuid(id)) redirect('/forbidden');
@@ -202,6 +202,15 @@ export async function deleteContact(formData) {
 
 /* ---------- Guests ---------- */
 
+const GUEST_STATUS = ['invited', 'confirmed', 'attended', 'not_attended'];
+const guestExtras = (formData) => [
+  str(formData, 'designation').slice(0, 80),
+  str(formData, 'invited_by').slice(0, 80),
+  str(formData, 'side') === 'host' ? 'host' : 'guest',
+  formData.get('needs_cab') === 'on',
+  str(formData, 'absence_reason').slice(0, 200),
+];
+
 export async function addGuest(formData) {
   const e = await eventById(str(formData, 'event_id'));
   await guard('guest.manage', e.id);
@@ -209,12 +218,13 @@ export async function addGuest(formData) {
   const email = str(formData, 'email').toLowerCase();
   if (!name) redirect(back(e, formData, { error: 'Please enter the guest name.' }));
   if (email && !isEmail(email)) redirect(back(e, formData, { error: 'That guest email does not look right.' }));
-  await db.query('insert into guests (event_id, full_name, company, email, phone, status) values ($1,$2,$3,$4,$5,$6)', [
-    e.id, name, str(formData, 'company'), email, str(formData, 'phone').slice(0, 40), ['invited', 'confirmed', 'attended'].includes(str(formData, 'status')) ? str(formData, 'status') : 'invited',
-  ]);
+  await db.query(
+    `insert into guests (event_id, full_name, company, email, phone, status, designation, invited_by, side, needs_cab, absence_reason)
+     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+    [e.id, name, str(formData, 'company'), email, str(formData, 'phone').slice(0, 40), GUEST_STATUS.includes(str(formData, 'status')) ? str(formData, 'status') : 'invited', ...guestExtras(formData)]
+  );
   redirect(back(e, formData, { notice: 'Guest added.' }));
 }
-
 export async function updateGuest(formData) {
   const e = await eventById(str(formData, 'event_id'));
   await guard('guest.manage', e.id);
@@ -224,11 +234,24 @@ export async function updateGuest(formData) {
   const status = str(formData, 'status');
   if (!isUuid(id) || !name) redirect(back(e, formData, { error: 'A guest needs a name.' }));
   if (email && !isEmail(email)) redirect(back(e, formData, { error: 'That guest email does not look right.' }));
-  if (!['invited', 'confirmed', 'attended'].includes(status)) redirect(back(e, formData, { error: 'Invalid guest status.' }));
-  await db.query('update guests set full_name=$3, company=$4, email=$5, phone=$7, status=$6 where id=$1 and event_id=$2', [id, e.id, name, str(formData, 'company'), email, status, str(formData, 'phone').slice(0, 40)]);
+  if (!GUEST_STATUS.includes(status)) redirect(back(e, formData, { error: 'Invalid guest status.' }));
+  await db.query(
+    `update guests set full_name=$3, company=$4, email=$5, phone=$7, status=$6, designation=$8, invited_by=$9, side=$10, needs_cab=$11, absence_reason=$12 where id=$1 and event_id=$2`,
+    [id, e.id, name, str(formData, 'company'), email, status, str(formData, 'phone').slice(0, 40), ...guestExtras(formData)]
+  );
   redirect(back(e, formData, { notice: 'Guest saved.' }));
 }
-
+// Pickup and drop details for the cab list.
+export async function updateCabDetails(formData) {
+  const e = await eventById(str(formData, 'event_id'));
+  await guard('guest.manage', e.id);
+  const id = str(formData, 'id');
+  if (!isUuid(id)) redirect(back(e, formData, { error: 'Guest not found.' }));
+  await db.query('update guests set pickup_address=$3, drop_address=$4, cab_remarks=$5 where id=$1 and event_id=$2', [
+    id, e.id, str(formData, 'pickup_address').slice(0, 300), str(formData, 'drop_address').slice(0, 300), str(formData, 'cab_remarks').slice(0, 300),
+  ]);
+  redirect(back(e, formData, { notice: 'Cab details saved.' }));
+}
 export async function deleteGuest(formData) {
   const e = await eventById(str(formData, 'event_id'));
   await guard('guest.manage', e.id);
@@ -697,6 +720,7 @@ async function planEvent(formData) {
   return e;
 }
 const planBack = (e, p = {}) => url(`/admin/events/${e.slug}/plan`, p);
+const priorityOf = (v) => ([1, 2, 3, 4].includes(Number(v)) ? Number(v) : 2);
 const dateOrNull = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
 
 export async function startStandardPlan(formData) {
@@ -710,9 +734,9 @@ export async function addStage(formData) {
   const name = str(formData, 'name');
   if (!name) redirect(planBack(e, { error: 'Please name the stage.' }));
   await db.query(
-    `insert into event_stages (event_id, name, description, due_on, position)
-     values ($1,$2,$3,$4::date,(select coalesce(max(position),0)+1 from event_stages where event_id=$1))`,
-    [e.id, name, str(formData, 'description'), dateOrNull(str(formData, 'due_on'))]
+    `insert into event_stages (event_id, name, description, due_on, position, priority)
+     values ($1,$2,$3,$4::date,(select coalesce(max(position),0)+1 from event_stages where event_id=$1),$5)`,
+    [e.id, name, str(formData, 'description'), dateOrNull(str(formData, 'due_on')), priorityOf(str(formData, 'priority'))]
   );
   redirect(planBack(e, { notice: 'Stage added.' }));
 }
@@ -723,8 +747,8 @@ export async function updateStage(formData) {
   const name = str(formData, 'name');
   if (!isUuid(id) || !name) redirect(planBack(e, { error: 'A stage needs a name.' }));
   await db.query(
-    `update event_stages set name=$3, description=$4, due_on=$5::date, position=$6 where id=$1 and event_id=$2`,
-    [id, e.id, name, str(formData, 'description'), dateOrNull(str(formData, 'due_on')), optNum(str(formData, 'position')) ?? 0]
+    `update event_stages set name=$3, description=$4, due_on=$5::date, position=$6, priority=$7 where id=$1 and event_id=$2`,
+    [id, e.id, name, str(formData, 'description'), dateOrNull(str(formData, 'due_on')), optNum(str(formData, 'position')) ?? 0, priorityOf(str(formData, 'priority'))]
   );
   redirect(planBack(e, { notice: 'Stage saved.' }));
 }
@@ -744,9 +768,9 @@ export async function addTask(formData) {
   if (!stage) redirect(planBack(e, { error: 'Choose a stage for the task.' }));
   const who = str(formData, 'assignee_id');
   await db.query(
-    `insert into event_tasks (stage_id, event_id, title, assignee_id, due_on, position)
-     values ($1,$2,$3,$4,$5::date,(select coalesce(max(position),0)+1 from event_tasks where stage_id=$1))`,
-    [stage.id, e.id, title, isUuid(who) ? who : null, dateOrNull(str(formData, 'due_on'))]
+    `insert into event_tasks (stage_id, event_id, title, assignee_id, due_on, position, depends_on)
+     values ($1,$2,$3,$4,$5::date,(select coalesce(max(position),0)+1 from event_tasks where stage_id=$1),$6)`,
+    [stage.id, e.id, title, isUuid(who) ? who : null, dateOrNull(str(formData, 'due_on')), str(formData, 'depends_on').slice(0, 80)]
   );
   redirect(planBack(e, { notice: 'Task added.' }));
 }
@@ -757,9 +781,15 @@ export async function updateTask(formData) {
   const title = str(formData, 'title');
   if (!isUuid(id) || !title) redirect(planBack(e, { error: 'A task needs a title.' }));
   const who = str(formData, 'assignee_id');
+  const asked = str(formData, 'status');
+  const status = TASK_STATUS.some(([k]) => k === asked) ? asked : null;
   await db.query(
-    `update event_tasks set title=$3, assignee_id=$4, due_on=$5::date where id=$1 and event_id=$2`,
-    [id, e.id, title, isUuid(who) ? who : null, dateOrNull(str(formData, 'due_on'))]
+    `update event_tasks set title=$3, assignee_id=$4, due_on=$5::date, depends_on=$6,
+       status = coalesce($7::text, status),
+       done = case when $7::text is null then done else $8::boolean end,
+       done_at = case when $7::text is null then done_at when $8::boolean then coalesce(done_at, now()) else null end
+     where id=$1 and event_id=$2`,
+    [id, e.id, title, isUuid(who) ? who : null, dateOrNull(str(formData, 'due_on')), str(formData, 'depends_on').slice(0, 80), status, status ? isFinished(status) : false]
   );
   redirect(planBack(e, { notice: 'Task saved.' }));
 }
@@ -767,7 +797,7 @@ export async function updateTask(formData) {
 export async function toggleTask(formData) {
   const e = await planEvent(formData);
   const id = str(formData, 'id');
-  if (isUuid(id)) await db.query(`update event_tasks set done = not done, done_at = case when done then null else now() end where id=$1 and event_id=$2`, [id, e.id]);
+  if (isUuid(id)) await db.query(`update event_tasks set done = not done, status = case when done then 'pending' else 'done' end, done_at = case when done then null else now() end where id=$1 and event_id=$2`, [id, e.id]);
   redirect(planBack(e));
 }
 
