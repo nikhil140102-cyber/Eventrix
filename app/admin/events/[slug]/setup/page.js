@@ -6,6 +6,7 @@ import KindPicker from '@/components/KindPicker.js';
 import { FEATURES, KINDS, eventFeatures } from '@/lib/features.js';
 import { getCurrentUser } from '@/lib/auth.js';
 import { can } from '@/lib/permissions.js';
+import { FeatureIcon } from '@/components/icons.js';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,18 +33,29 @@ export default async function SetupTab({ params, searchParams }) {
         <div className="form-grid">
           <div><KindPicker kinds={KINDS} defaultKind={e.kind} defaultOther={e.kind_other} /></div>
         </div>
-        <div style={{ margin: '14px 0 4px' }}>
-          <label className="tog"><input type="checkbox" name="approval_required" defaultChecked={e.approval_required} /><i /> Approve registrations before guests get access (they see &quot;pending&quot; until you accept)</label>
+        <div className="fgrid one">
+          <label className="fcard">
+            <input type="checkbox" name="approval_required" defaultChecked={e.approval_required} />
+            <span className="fc-ico"><FeatureIcon name="approval" /></span>
+            <span className="fc-txt"><b>Approve registrations first</b><small>Guests see &quot;pending&quot; until you accept them.</small></span>
+            <i className="fc-sw" aria-hidden="true" />
+          </label>
         </div>
-        <h2 style={{ marginTop: 18 }}>Features</h2>
-        {FEATURES.map((f) => (
-          <div key={f.key} style={{ margin: '6px 0' }}>
-            <label className="tog"><input type="checkbox" name={`f_${f.key}`} defaultChecked={on.has(f.key)} /><i /> <b>{f.label}</b></label>
-            <div className="muted small" style={{ paddingLeft: 52 }}>{f.note}</div>
-          </div>
-        ))}
-        <label className="tog" style={{ marginTop: 14 }}><input type="checkbox" name="apply_preset" /><i /> Replace these selections with the usual set for the type of event above</label>
-        <button>Save setup</button>
+        <h2 style={{ marginTop: 22 }}>Features</h2>
+        <div className="fgrid">
+          {FEATURES.map((f) => (
+            <label key={f.key} className="fcard">
+              <input type="checkbox" name={`f_${f.key}`} defaultChecked={on.has(f.key)} />
+              <span className="fc-ico"><FeatureIcon name={f.key} /></span>
+              <span className="fc-txt"><b>{f.label}</b><small>{f.note}</small></span>
+              <i className="fc-sw" aria-hidden="true" />
+            </label>
+          ))}
+        </div>
+        <div className="form-actions">
+          <label className="tog"><input type="checkbox" name="apply_preset" /><i /> Replace these selections with the usual set for the type of event above</label>
+          <button>Save setup</button>
+        </div>
       </form>
 
       {canTemplate ? (

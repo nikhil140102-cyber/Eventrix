@@ -84,7 +84,6 @@ export default async function PortalEvent({ params, searchParams }) {
     );
   }
 
-  const sessions = features.has('itinerary') ? await db.rows('select * from event_sessions where event_id = $1 order by position, starts_at', [event.event_id]) : [];
   const items = features.has('itinerary')
     ? await db.rows(
         `select * from itinerary_items where event_id = $1 and (user_id = $2 or (user_id is null and (group_id is null or group_id = $3))) order by starts_at nulls last, created_at`,
@@ -92,7 +91,6 @@ export default async function PortalEvent({ params, searchParams }) {
       )
     : [];
   const timeline = [
-    ...sessions.map((x) => ({ key: `s${x.id}`, type: 'session', title: x.title, sub: x.speaker, starts_at: x.starts_at, ends_at: x.ends_at, location: '', notes: '' })),
     ...items.map((x) => ({ key: `i${x.id}`, type: x.type, title: x.title, sub: '', starts_at: x.starts_at, ends_at: x.ends_at, location: x.location, notes: x.notes })),
   ].sort((a, b) => (a.starts_at ? new Date(a.starts_at).getTime() : Infinity) - (b.starts_at ? new Date(b.starts_at).getTime() : Infinity));
   const now = Date.now();
@@ -137,6 +135,7 @@ export default async function PortalEvent({ params, searchParams }) {
       ) : null}
       {event.registration_status === 'waitlisted' ? <p className="alert error" style={{ background: '#fff4d6', color: '#9a6700' }}>You are on the waitlist. We will email you if a place opens up.</p> : null}
       <div className="card"><p>{event.description}</p></div>
+      {ev.agenda ? <div className="card"><h2>Agenda</h2><p style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{ev.agenda}</p></div> : null}
 
       {features.has('itinerary') && timeline.length > 0 ? (
         <>

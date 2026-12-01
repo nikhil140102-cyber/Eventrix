@@ -1,5 +1,6 @@
 'use server';
 
+import { syncGuestFromRegistration } from '@/lib/guestsync.js';
 import { redirect } from 'next/navigation';
 import { db } from '@/lib/db.js';
 import { guard, str, url } from '@/lib/guard.js';
@@ -21,7 +22,7 @@ import { KINDS, presetFor, writeFeatures, kindOtherFrom } from '@/lib/features.j
 const VISIBILITY = ['hidden', 'names', 'names_company'];
 const EVENT_STATUS = ['draft', 'open', 'closed', 'archived'];
 const REG_STATUS = ['pending', 'confirmed', 'waitlisted', 'cancelled', 'attended', 'rejected'];
-const TABS = ['checklist', 'registrations', 'guests', 'hosts', 'agenda', 'contacts', 'polls', 'feedback', 'plan', 'email', 'setup', 'itinerary', 'travel', 'documents'];
+const TABS = ['checklist', 'registrations', 'guests', 'hosts', 'contacts', 'polls', 'feedback', 'plan', 'email', 'setup', 'itinerary', 'travel', 'documents'];
 
 async function eventById(id) {
   if (!isUuid(id)) redirect('/forbidden');
@@ -100,8 +101,8 @@ export async function updateEvent(formData) {
   const where = formatFields(formData);
   if (where.error) redirect(back(e, formData, { error: where.error }));
   await db.query(
-    `update events set title=$2, description=$3, venue=$4, format=$5, online_url=$6, starts_at=$7, ends_at=$8, status=$9, guest_list_visibility=$10, capacity=$11 where id=$1`,
-    [e.id, title, str(formData, 'description'), where.venue, where.format, where.online_url, fromInput(str(formData, 'starts_at')), fromInput(str(formData, 'ends_at')), status, visibility, optNum(str(formData, 'capacity'))]
+    `update events set title=$2, description=$3, venue=$4, format=$5, online_url=$6, starts_at=$7, ends_at=$8, status=$9, guest_list_visibility=$10, capacity=$11, agenda=$12 where id=$1`,
+    [e.id, title, str(formData, 'description'), where.venue, where.format, where.online_url, fromInput(str(formData, 'starts_at')), fromInput(str(formData, 'ends_at')), status, visibility, optNum(str(formData, 'capacity')), String(formData.get('agenda') ?? '').replace(/\r\n/g, '\n').trim().slice(0, 6000)]
   );
   await audit(db, user.id, 'event.updated', 'event', e.id, { status, visibility, format: where.format });
   redirect(back(e, formData, { notice: 'Event saved.' }));
@@ -120,41 +121,6 @@ export async function deleteEvent(formData) {
   await db.query('delete from events where id = $1', [e.id]);
   await audit(db, user.id, 'event.deleted', 'event', e.id, { slug: e.slug });
   redirect(url('/admin/events', { notice: `${e.title} was deleted.` }));
-}
-
-/* ---------- Agenda ---------- */
-
-export async function addSession(formData) {
-  const e = await eventById(str(formData, 'event_id'));
-  await guard('event.edit', e.id);
-  const title = str(formData, 'title');
-  if (!title) redirect(back(e, formData, { error: 'Please enter a session title.' }));
-  await db.query(
-    `insert into event_sessions (event_id, title, speaker, starts_at, ends_at, position)
-     values ($1,$2,$3,$4,$5,(select coalesce(max(position),0)+1 from event_sessions where event_id=$1))`,
-    [e.id, title, str(formData, 'speaker'), fromInput(str(formData, 'starts_at')), fromInput(str(formData, 'ends_at'))]
-  );
-  redirect(back(e, formData, { notice: 'Session added.' }));
-}
-
-export async function updateSession(formData) {
-  const e = await eventById(str(formData, 'event_id'));
-  await guard('event.edit', e.id);
-  const id = str(formData, 'id');
-  const title = str(formData, 'title');
-  if (!isUuid(id) || !title) redirect(back(e, formData, { error: 'A session needs a title.' }));
-  await db.query(
-    `update event_sessions set title=$3, speaker=$4, starts_at=$5, ends_at=$6, position=$7 where id=$1 and event_id=$2`,
-    [id, e.id, title, str(formData, 'speaker'), fromInput(str(formData, 'starts_at')), fromInput(str(formData, 'ends_at')), optNum(str(formData, 'position')) ?? 0]
-  );
-  redirect(back(e, formData, { notice: 'Session saved.' }));
-}
-
-export async function deleteSession(formData) {
-  const e = await eventById(str(formData, 'event_id'));
-  await guard('event.edit', e.id);
-  if (isUuid(str(formData, 'id'))) await db.query('delete from event_sessions where id=$1 and event_id=$2', [str(formData, 'id'), e.id]);
-  redirect(back(e, formData, { notice: 'Session removed.' }));
 }
 
 /* ---------- Contacts ---------- */
@@ -305,9 +271,10 @@ export async function updateRegistration(formData) {
       const grp = isUuid(g) ? await t.one('select id from event_groups where id = $1 and event_id = $2', [g, e.id]) : null;
       await t.query('update registrations set group_id = $2 where id = $1', [id, grp ? grp.id : null]);
     }
+    await syncGuestFromRegistration(t, id);
     await audit(t, actor.id, 'registration.updated', 'registration', id, { status });
   });
-  redirect(back(e, formData, { notice: 'Registration saved.' }));
+  redirect(back(e, formData, { notice: ['confirmed', 'attended'].includes(status) ? 'Registration saved. They are on the Guests tab now.' : 'Registration saved.' }));
 }
 
 export async function removeRegistration(formData) {

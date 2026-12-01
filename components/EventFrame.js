@@ -18,7 +18,6 @@ const TABS = [
   ['guests', 'Guests', null],
   ['hosts', 'Hosts', null],
   ['itinerary', 'Itinerary', null],
-  ['agenda', 'Agenda', null],
   ['travel', 'Travel', 'travel'],
   ['documents', 'Documents', 'documents'],
   ['contacts', 'Contacts', null],

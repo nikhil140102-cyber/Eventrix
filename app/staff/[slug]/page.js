@@ -38,7 +38,6 @@ export default async function StaffEvent({ params, searchParams }) {
   const polls = canPolls ? await db.rows('select * from polls where event_id = $1 order by created_at', [event.id]) : [];
   for (const p of polls) p.options = await db.rows('select option_id as id, label, votes from v_poll_results where poll_id = $1 order by position', [p.id]);
   const contacts = await db.rows('select * from event_contacts where event_id = $1 order by position', [event.id]);
-  const sessions = await db.rows('select * from event_sessions where event_id = $1 order by position, starts_at', [event.id]);
   const here = `/staff/${event.slug}`;
   const expected = stats.attended + stats.confirmed;
 
@@ -99,11 +98,7 @@ export default async function StaffEvent({ params, searchParams }) {
               ))}
             </div>
           ) : null}
-          {sessions.length > 0 ? (
-            <div className="card"><h2>Agenda</h2>
-              {sessions.map((s) => <div key={s.id} className="act-row"><b style={{ width: 70 }}>{fmtTime(s.starts_at, event.timezone)}</b><div>{s.title}{s.speaker ? <div className="muted small">{s.speaker}</div> : null}</div></div>)}
-            </div>
-          ) : null}
+          {event.agenda ? <div className="card"><h2>Agenda</h2><p style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{event.agenda}</p></div> : null}
           {contacts.length > 0 ? (
             <div className="card"><h2>Points of contact</h2>
               {contacts.map((c) => <div key={c.id} className="act-row"><div><b>{c.name}</b> {c.role_title ? <span className="muted">· {c.role_title}</span> : null}<div className="muted small">{[c.phone, c.email].filter(Boolean).join(' · ')}</div></div></div>)}

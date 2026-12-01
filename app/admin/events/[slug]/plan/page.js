@@ -3,7 +3,9 @@ import * as A from '@/app/actions/admin.js';
 import { db } from '@/lib/db.js';
 import TemplateCard from '@/components/TemplateCard.js';
 import { can } from '@/lib/permissions.js';
-import { TASK_STATUS, PRIORITIES, statusLabel } from '@/lib/plan.js';
+import { TASK_STATUS, PRIORITIES } from '@/lib/plan.js';
+import { IconSelect, PersonSelect, DateSelect } from '@/components/PlanControls.js';
+import { Link as LinkIcon, Plus, Save, StatusIcon, Trash } from '@/components/icons.js';
 
 export const dynamic = 'force-dynamic';
 
@@ -44,6 +46,7 @@ export default async function PlanTab({ params, searchParams }) {
               <div className="plan-count"><b>{done}</b> of {total} tasks done{canTemplate ? <a href="#save-template" className="small tpl-link">Save as template</a> : null}</div>
               <div className="prog wide"><i style={{ width: `${total ? Math.round((done * 100) / total) : 0}%` }} /></div>
               <div className="chips">{overdue ? <span className="chip st-late">Overdue {overdue}</span> : null}{dueSoon ? <span className="chip st-soon">Due in 7 days {dueSoon}</span> : null}{counts.map(([k, label, n]) => <span key={k} className={`chip st-${k}`}>{label} {n}</span>)}</div>
+              <div className="legend muted small">{TASK_STATUS.map(([k, label]) => <span key={k} className={`st-${k}`}><StatusIcon value={k} size={14} />{label}</span>)}</div>
             </div>
             <ol className="steps">
               {stages.map((s, i) => {
@@ -73,11 +76,11 @@ export default async function PlanTab({ params, searchParams }) {
                     <input form={fid} name="name" defaultValue={s.name} className="stage-name" aria-label="Stage name" />
                     <input form={fid} name="description" defaultValue={s.description} placeholder="What this stage is for" aria-label="Description" />
                   </div>
-                  <select form={fid} name="priority" defaultValue={s.priority} aria-label="Priority" className="w-prio">{PRIORITIES.map(([n, l]) => <option key={n} value={n}>{l}</option>)}</select>
-                  <input form={fid} name="due_on" type="date" defaultValue={day(s.due_on)} aria-label="Stage due date" className="w-date" />
+                  <IconSelect kind="prio" form={fid} name="priority" defaultValue={s.priority} options={PRIORITIES} label="Priority" />
+                  <DateSelect form={fid} name="due_on" defaultValue={day(s.due_on)} label="Stage due date" />
                   <input form={fid} name="position" type="number" defaultValue={s.position} aria-label="Order" className="w-num" title="Order" />
-                  <form id={fid} action={A.updateStage}><Hid eventId={e.id} tab="plan" id={s.id} /><button className="small">Save</button></form>
-                  <form action={A.deleteStage}><Hid eventId={e.id} tab="plan" id={s.id} /><button className="small danger">Remove</button></form>
+                  <form id={fid} action={A.updateStage}><Hid eventId={e.id} tab="plan" id={s.id} /><button className="small ib" aria-label="Save stage" title="Save stage"><Save /></button></form>
+                  <form action={A.deleteStage}><Hid eventId={e.id} tab="plan" id={s.id} /><button className="small danger ib" aria-label="Remove stage" title="Remove stage"><Trash /></button></form>
                 </div>
                 <div className="stage-prog"><div className="prog"><i style={{ width: `${ts.length ? Math.round((d * 100) / ts.length) : 0}%` }} /></div><span className="muted small">{d} of {ts.length} done</span></div>
 
@@ -88,15 +91,12 @@ export default async function PlanTab({ params, searchParams }) {
                     <div key={t.id} className={`task${t.done ? ' is-done' : ''}`}>
                       <form action={A.toggleTask}><Hid eventId={e.id} tab="plan" id={t.id} /><button className={`check${t.done ? ' on' : ''}`} aria-label={t.done ? 'Mark as not done' : 'Mark as done'}>{t.done ? '✓' : ''}</button></form>
                       <input form={tf} name="title" defaultValue={t.title} className="task-title" aria-label="Task" />
-                      <select form={tf} name="status" defaultValue={t.status} aria-label="Status" className={`st-sel st-${t.status}`}>{TASK_STATUS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-                      <input form={tf} name="depends_on" defaultValue={t.depends_on} placeholder="Depends on (Client, Vendor...)" aria-label="Depends on" className="task-dep" />
-                      <select form={tf} name="assignee_id" defaultValue={t.assignee_id || ''} aria-label="Assigned to">
-                        <option value="">Unassigned</option>
-                        {team.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
-                      </select>
-                      <input form={tf} name="due_on" type="date" defaultValue={day(t.due_on)} aria-label="Due" className={`w-date${late ? ' late' : ''}`} />
-                      <form id={tf} action={A.updateTask}><Hid eventId={e.id} tab="plan" id={t.id} /><button className="small secondary">Save</button></form>
-                      <form action={A.deleteTask}><Hid eventId={e.id} tab="plan" id={t.id} /><button className="small danger" aria-label="Remove task">✕</button></form>
+                      <IconSelect kind="status" form={tf} name="status" defaultValue={t.status} options={TASK_STATUS} label="Status" />
+                      <span className="dep" title={t.depends_on ? `Depends on: ${t.depends_on}` : 'Depends on (client, vendor...)'}><LinkIcon /><input form={tf} name="depends_on" defaultValue={t.depends_on} aria-label="Depends on" className="task-dep" /></span>
+                      <PersonSelect form={tf} name="assignee_id" defaultValue={t.assignee_id || ''} people={team} />
+                      <DateSelect form={tf} name="due_on" defaultValue={day(t.due_on)} late={!!late} />
+                      <form id={tf} action={A.updateTask}><Hid eventId={e.id} tab="plan" id={t.id} /><button className="small secondary ib" aria-label="Save task" title="Save task"><Save /></button></form>
+                      <form action={A.deleteTask}><Hid eventId={e.id} tab="plan" id={t.id} /><button className="small danger ib" aria-label="Remove task" title="Remove task"><Trash /></button></form>
                     </div>
                   );
                 })}
@@ -105,10 +105,10 @@ export default async function PlanTab({ params, searchParams }) {
                   <Hid eventId={e.id} tab="plan" extra={{ stage_id: s.id }} />
                   <span className="check ghost">+</span>
                   <input name="title" placeholder="Add a task" aria-label="New task" required className="task-title" />
-                  <input name="depends_on" placeholder="Depends on" aria-label="Depends on" className="task-dep" />
-                  <select name="assignee_id" defaultValue="" aria-label="Assigned to"><option value="">Unassigned</option>{team.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</select>
-                  <input name="due_on" type="date" aria-label="Due" className="w-date" />
-                  <button className="small">Add</button>
+                  <span className="dep" title="Depends on (client, vendor...)"><LinkIcon /><input name="depends_on" aria-label="Depends on" className="task-dep" /></span>
+                  <PersonSelect name="assignee_id" defaultValue="" people={team} />
+                  <DateSelect name="due_on" defaultValue="" />
+                  <button className="small ib" aria-label="Add task" title="Add task"><Plus /></button>
                 </form>
               </section>
             );

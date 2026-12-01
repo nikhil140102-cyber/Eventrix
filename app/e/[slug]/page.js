@@ -13,7 +13,6 @@ export default async function EventPage({ params, searchParams }) {
   const sp = await searchParams;
   const event = await db.one(`select * from events where slug = $1 and status in ('open','closed')`, [slug]);
   if (!event) notFound();
-  const sessions = await db.rows('select * from event_sessions where event_id = $1 order by position, starts_at', [event.id]);
   const contacts = await db.rows('select * from event_contacts where event_id = $1 and group_id is null and not is_escalation order by position', [event.id]);
   const open = event.status === 'open';
 
@@ -33,16 +32,10 @@ export default async function EventPage({ params, searchParams }) {
       ) : null}
       <div className="card"><p>{event.description}</p></div>
 
-      {sessions.length > 0 ? (
+      {event.agenda ? (
         <div className="card">
           <h2>Agenda</h2>
-          <table>
-            <tbody>
-              {sessions.map((s) => (
-                <tr key={s.id}><td style={{ width: 110 }}>{fmtTime(s.starts_at, event.timezone)}</td><td><b>{s.title}</b>{s.speaker ? <div className="muted small">{s.speaker}</div> : null}</td></tr>
-              ))}
-            </tbody>
-          </table>
+          <p style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{event.agenda}</p>
         </div>
       ) : null}
 

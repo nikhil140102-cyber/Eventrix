@@ -23,7 +23,7 @@ export default async function ItineraryTab({ params, searchParams }) {
   return (
     <EventFrame event={e} tab="itinerary" sp={sp}>
       <div className="card tight">
-        <div className="toolbar"><b>Itinerary</b><span className="muted small">What guests see in their timeline next to the agenda: airport pickups, transfers, meals. Each item is for everyone, one group or one guest. Times are IST.</span></div>
+        <div className="toolbar"><b>Itinerary</b><span className="muted small">What guests see in their timeline : airport pickups, transfers, meals. Each item is for everyone, one group or one guest. Times are IST.</span></div>
         <table className="tbl-pad">
           <thead><tr><th>Type</th><th>Title</th><th>Starts</th><th>Ends</th><th>Where</th><th>Notes</th><th>For</th><th>Actions</th></tr></thead>
           <tbody>
@@ -47,7 +47,7 @@ export default async function ItineraryTab({ params, searchParams }) {
             })}
           </tbody>
         </table>
-        {items.length === 0 ? <div className="empty">No itinerary items yet. The agenda sessions still show to guests.</div> : null}
+        {items.length === 0 ? <div className="empty">No itinerary items yet.</div> : null}
       </div>
       <form action={S.addItineraryItem} className="card">
         <h2>Add an item</h2>

@@ -5,6 +5,7 @@ import { db } from '@/lib/db.js';
 import { guard, str, url } from '@/lib/guard.js';
 import { isUuid } from '@/lib/format.js';
 import { audit } from '@/lib/audit.js';
+import { syncGuestFromRegistration } from '@/lib/guestsync.js';
 
 // Check a person in (or undo it) on event day.
 export async function toggleCheckIn(formData) {
@@ -21,6 +22,7 @@ export async function toggleCheckIn(formData) {
   }
   const checkingIn = reg.status === 'confirmed';
   await db.query(`update registrations set status = $2, checked_in_at = ${checkingIn ? 'now()' : 'null'} where id = $1`, [id, checkingIn ? 'attended' : 'confirmed']);
+  await syncGuestFromRegistration(db, id);
   await audit(db, user.id, checkingIn ? 'registration.checked_in' : 'registration.check_in_undone', 'registration', id);
   redirect(url(safe, { q }));
 }

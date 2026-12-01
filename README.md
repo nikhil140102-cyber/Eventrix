@@ -110,6 +110,14 @@ Eventrix now does what the manager's Excel workbook did by hand.
 
 **Hosts tab.** Next to Guests there is a Hosts tab for your own side (the people hosting the event). It works like the guest list (contact details, arrival status, cab, reason if absent); the Type column moves someone between Guests and Hosts. Import and the cab pickup list stay on the Guests tab (the cab list includes hosts who need a cab).
 
+**Update 8 (needs migration `010_checklist_status_registration_guests`, automatic).**
+- *Registrations to Guests.* When a registration becomes Confirmed (accepted, added as confirmed, imported as confirmed) or checked in, the person is added to the Guests tab; if they were already invited by hand with the same email, that row is linked and moved to Confirmed instead of duplicated. Cancelled, rejected, waitlisted or pending-again registrations take the auto-added guest away (a guest you added yourself stays). Existing confirmed registrations are copied over once by the migration. Everyone in a registration import also shows in the Database tab (it lists registrations of every status except cancelled and rejected).
+- *Agenda* is now a text box on the Details tab (one line per session); the Agenda tab is gone. Old sessions are copied into the text box by the migration. Guests see it on the event page, in their portal and in the event-day view.
+- *Documents tab:* everyone confirmed is listed, and the team can upload an ID for a guest (type, file, a tick that the guest agreed, optionally "already checked, mark verified"). Guests still upload their own from the portal.
+- *Checklist:* each item has a status (same six as plan tasks) and a free-text "Managed by"; the section is shown as the card heading instead of a column.
+- *Plan rows* use symbols: a progress ring for status, a link for "depends on", a person (initials once assigned), a calendar for dates, save and bin icons. Hover shows the full text.
+- *Setup:* features are toggle cards; Save setup sits in a bar at the bottom of the card.
+
 ## People database
 
 Admin, Owner and Super Admin get a **Database** item in the sidebar: one row per email address, built from every registration and every guest list across all events (cancelled and rejected registrations and guests without an email are left out). Filter by event, registered / guest list, attended or never attended, and contact status; search by name, email or company. **Download CSV** gives exactly what the filter shows. **Do not contact** marks a person across every event; they are hidden by default and left out of the CSV. Permissions: `database.view` and `database.export` (tick them for other roles on the Roles page). Guests now also carry a phone number; the guest import sheet is Name, Email, Phone, Company, Status.

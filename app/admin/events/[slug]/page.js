@@ -42,6 +42,9 @@ export default async function EventDetails({ params, searchParams }) {
           <FormatPicker formats={FORMATS} defaultFormat={e.format} defaultVenue={e.venue} defaultLink={e.online_url} />
         </div>
         <label htmlFor="description">Description</label><textarea id="description" name="description" defaultValue={e.description} />
+        <label htmlFor="agenda">Agenda</label>
+        <textarea id="agenda" name="agenda" rows={8} defaultValue={e.agenda} placeholder={'One line per session, for example:\n10:00  Registration and coffee\n10:45  Opening keynote (Dr. Leela Menon)\n12:45  Lunch and networking'} />
+        <p className="muted small" style={{ margin: '4px 0 0' }}>Guests see this on the event page and in their portal, line by line.</p>
         <button>Save event</button>
       </form>
 

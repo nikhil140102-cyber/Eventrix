@@ -1,10 +1,10 @@
 import Link from 'next/link';
 import EventFrame, { Hid, loadAdminEvent } from '@/components/EventFrame.js';
 import { Badge, Stat } from '@/components/ui.js';
-import { reviewDocument } from '@/app/actions/documents.js';
+import { reviewDocument, uploadDocumentForGuest } from '@/app/actions/documents.js';
 import { db } from '@/lib/db.js';
 import { fmt } from '@/lib/format.js';
-import { DOC_LABEL, purgeExpiredDocuments } from '@/lib/docstore.js';
+import { DOC_LABEL, DOC_TYPES, purgeExpiredDocuments } from '@/lib/docstore.js';
 
 export const dynamic = 'force-dynamic';
 
@@ -40,14 +40,14 @@ export default async function DocumentsTab({ params, searchParams }) {
       <div className="card tight">
         <div className="toolbar">
           <b>ID documents</b>
-          <span className="muted small">For hotel pre-check-in. Files are stored encrypted, opened only here and by the guest, and deleted automatically after the retention period. Every time someone on the team opens one it is written to the audit log.</span>
+          <span className="muted small">For hotel pre-check-in. Everyone confirmed from the registrations is listed here: guests upload their own from their portal, or you can upload for them in the last column. Files are stored encrypted, opened only here and by the guest, and deleted automatically after the retention period. Every time someone on the team opens one it is written to the audit log.</span>
           <span style={{ marginLeft: 'auto' }} className="row">
             <Link className={`btn small ${missingOnly ? '' : 'secondary'}`} href={missingOnly ? here : `${here}?show=missing`}>{missingOnly ? 'Show everyone' : 'Only people with nothing uploaded'}</Link>
             <Link className="btn small secondary" href={`/admin/events/${e.slug}/email?template=bulk_documents_reminder&group=no_documents`}>Email the ones who have not</Link>
           </span>
         </div>
         <table className="tbl-pad">
-          <thead><tr><th>Guest</th><th>Documents</th></tr></thead>
+          <thead><tr><th>Guest</th><th>Documents</th><th>Upload for them</th></tr></thead>
           <tbody>
             {shown.map((p) => (
               <tr key={p.registration_id}>
@@ -70,6 +70,16 @@ export default async function DocumentsTab({ params, searchParams }) {
                       </form>
                     </div>
                   ))}
+                </td>
+                <td style={{ minWidth: 250 }}>
+                  <form action={uploadDocumentForGuest} className="doc-up">
+                    <Hid eventId={e.id} tab="documents" extra={{ registration_id: p.registration_id }} />
+                    <select name="doc_type" aria-label="Document type" defaultValue="aadhaar">{DOC_TYPES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+                    <input name="file" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" aria-label="File" required />
+                    <label className="small"><input type="checkbox" name="consent" /> Guest agreed we keep it for check-in</label>
+                    <label className="small"><input type="checkbox" name="verified" /> Already checked, mark verified</label>
+                    <button className="small" style={{ marginTop: 0 }}>Upload</button>
+                  </form>
                 </td>
               </tr>
             ))}

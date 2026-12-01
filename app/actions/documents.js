@@ -85,6 +85,42 @@ export async function reviewDocument(formData) {
   redirect(back({ notice: decision === 'verify' ? 'Marked as verified.' : 'Marked as rejected. The guest sees the note and can upload again.' }));
 }
 
+// The team uploads a document for a confirmed guest (for example one they sent on WhatsApp), for the hotel pre-check-in.
+export async function uploadDocumentForGuest(formData) {
+  const e = await eventById(str(formData, 'event_id'));
+  const actor = await guard('document.review', e.id);
+  const back = (p) => backTo(e, formData, p, 'documents');
+  if (!(await eventFeatures(e.id)).has('documents')) redirect('/forbidden');
+  const rid = str(formData, 'registration_id');
+  const reg = isUuid(rid) ? await db.one(`select id, user_id, status from registrations where id = $1 and event_id = $2`, [rid, e.id]) : null;
+  if (!reg || !['confirmed', 'attended'].includes(reg.status)) redirect(back({ error: 'Only confirmed guests can have documents uploaded.' }));
+  const type = str(formData, 'doc_type');
+  if (!DOC_LABEL[type]) redirect(back({ error: 'Please choose which document you are uploading.' }));
+  if (formData.get('consent') !== 'on') redirect(back({ error: 'Please tick the box to confirm the guest agreed that we keep this document for the hotel check-in.' }));
+  const file = formData.get('file');
+  if (!file || typeof file === 'string' || !file.size) redirect(back({ error: 'Please choose a file to upload.' }));
+  if (file.size > MAX_DOC_BYTES) redirect(back({ error: 'That file is too large. The limit is 4 MB.' }));
+  const buf = Buffer.from(await file.arrayBuffer());
+  const kind = sniff(buf);
+  if (!kind) redirect(back({ error: 'Please upload a PDF, JPG or PNG file.' }));
+  const days = Math.max(1, Number(await getSetting('document_retention_days')) || 30);
+  const base = e.ends_at || e.starts_at || new Date();
+  const deleteAfter = new Date(new Date(base).getTime() + days * 86400 * 1000);
+  const safeName = String(file.name || `document.${kind.ext}`).replace(/[^\w.\- ]+/g, '_').slice(0, 80);
+  const verified = formData.get('verified') === 'on';
+  await db.query(
+    `insert into guest_documents (event_id, registration_id, user_id, doc_type, file_name, mime, size, blob, consented_at, delete_after, status, reviewed_by, reviewed_at)
+     values ($1,$2,$3,$4,$5,$6,$7,$8,now(),$9::timestamptz,$10,$11,$12)
+     on conflict (registration_id, doc_type) do update set
+       file_name = excluded.file_name, mime = excluded.mime, size = excluded.size, blob = excluded.blob,
+       status = excluded.status, note = '', consented_at = now(), uploaded_at = now(), delete_after = excluded.delete_after,
+       reviewed_by = excluded.reviewed_by, reviewed_at = excluded.reviewed_at`,
+    [e.id, reg.id, reg.user_id, type, safeName, kind.mime, buf.length, seal(buf), deleteAfter.toISOString(), verified ? 'verified' : 'uploaded', verified ? actor.id : null, verified ? new Date().toISOString() : null]
+  );
+  await audit(db, actor.id, 'document.uploaded', 'event', e.id, { type, by: 'team' });
+  redirect(back({ notice: `${DOC_LABEL[type]} uploaded${verified ? ' and marked as verified' : ''}.` }));
+}
+
 // Runs the retention rule now (it also runs whenever the Documents tab or the Platform page is opened).
 export async function purgeDocumentsNow() {
   const actor = await guard('platform.manage');
