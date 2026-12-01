@@ -8,7 +8,7 @@ import { toggleCheckIn } from '@/app/actions/staff.js';
 import { requireUser } from '@/lib/auth.js';
 import { can } from '@/lib/permissions.js';
 import { db } from '@/lib/db.js';
-import { fmt, fmtTime } from '@/lib/format.js';
+import { fmt, fmtTime, whereText } from '@/lib/format.js';
 
 export const dynamic = 'force-dynamic';
 
@@ -44,7 +44,7 @@ export default async function StaffEvent({ params, searchParams }) {
 
   return (
     <Dash active={`event:${event.slug}`}>
-      <PageHead crumb={<><Link href="/staff">Event day</Link> / {event.title}</>} title={event.title} sub={`${fmt(event.starts_at, event.timezone) || 'Date to be announced'} · ${event.venue}`}>
+      <PageHead crumb={<><Link href="/staff">Event day</Link> / {event.title}</>} title={event.title} sub={`${fmt(event.starts_at, event.timezone) || 'Date to be announced'} · ${whereText(event)}`}>
         {canAdmin ? <Link className="btn secondary small" href={`/admin/events/${event.slug}`}>Admin view</Link> : null}
       </PageHead>
       <Alert error={sp.error} notice={sp.notice} />

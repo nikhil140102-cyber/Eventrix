@@ -15,7 +15,7 @@ const GROUPS = [
   ['rejected', 'Rejected', `r.status = 'rejected'`],
   ['no_documents', 'People with no ID document yet', `r.status in ('confirmed','attended') and not exists (select 1 from guest_documents d where d.registration_id = r.id)`],
 ];
-const FIELDS = ['name', 'email', 'company', 'event', 'date', 'venue', 'status', 'password', 'expires', 'login_url', 'register_url', 'forgot_url', 'review_url'];
+const FIELDS = ['name', 'email', 'company', 'event', 'date', 'venue', 'join_link', 'status', 'password', 'expires', 'login_url', 'register_url', 'forgot_url', 'review_url'];
 
 export default async function EmailTab({ params, searchParams }) {
   const { slug } = await params;

@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { db } from '@/lib/db.js';
-import { isEmail } from '@/lib/format.js';
+import { isEmail, joinLink, whereText } from '@/lib/format.js';
 import { getSetting } from '@/lib/settings.js';
 import { registerAttendee } from '@/lib/registration.js';
 import { sendAcceptance } from '@/lib/approval.js';
@@ -66,7 +66,8 @@ export async function POST(request, { params }) {
       name: user.full_name || name,
       event: event.title,
       date: event.starts_at ? fmt(event.starts_at, event.timezone) : 'To be announced',
-      venue: event.venue || 'To be announced',
+      venue: whereText(event, 'To be announced'),
+      join_link: joinLink(event),
     });
   }
   return json({ ok: true, status, new_account: r.isNew });

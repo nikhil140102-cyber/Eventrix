@@ -7,7 +7,9 @@ import { guard, str } from '@/lib/guard.js';
 import { audit } from '@/lib/audit.js';
 import { fromInput, isUuid } from '@/lib/format.js';
 import { backTo, eventById, groupOf, httpUrl, optNum, registeredUser } from '@/lib/eventtools.js';
-import { FEATURES, KINDS, presetFor, writeFeatures } from '@/lib/features.js';
+import { FEATURES, KINDS, kindOtherFrom, presetFor, writeFeatures } from '@/lib/features.js';
+import { getOrg } from '@/lib/permissions.js';
+import { templateFromEvent } from '@/lib/templates.js';
 
 // Every export here is callable from the browser, so each one checks its own permission.
 
@@ -19,18 +21,37 @@ export async function saveSetup(formData) {
   const e = await eventById(str(formData, 'event_id'));
   const actor = await guard('event.setup', e.id);
   const kind = str(formData, 'kind');
-  if (!KINDS.some((k) => k.key === kind)) redirect(bk(e, formData, 'setup', { error: 'Please choose the kind of event.' }));
-  const review = str(formData, 'google_review_url');
-  if (review && !httpUrl(review)) redirect(bk(e, formData, 'setup', { error: 'The Google review link must start with http:// or https://' }));
+  if (!KINDS.some((k) => k.key === kind)) redirect(bk(e, formData, 'setup', { error: 'Please choose the type of event.' }));
+  const kindOther = kindOtherFrom(formData, kind);
+  if (kind === 'other' && !kindOther) redirect(bk(e, formData, 'setup', { error: 'Please describe the type of event (for example, a wedding or a product launch).' }));
   const keys = formData.get('apply_preset') === 'on' ? presetFor(kind) : FEATURES.filter((f) => formData.get(`f_${f.key}`) === 'on').map((f) => f.key);
   await db.tx(async (t) => {
-    await t.query('update events set kind = $2, approval_required = $3, google_review_url = $4 where id = $1', [
-      e.id, kind, formData.get('approval_required') === 'on', review ? httpUrl(review) : '',
+    await t.query('update events set kind = $2, kind_other = $3, approval_required = $4 where id = $1', [
+      e.id, kind, kindOther, formData.get('approval_required') === 'on',
     ]);
     await writeFeatures(t, e.id, keys);
-    await audit(t, actor.id, 'event.setup_saved', 'event', e.id, { kind, features: keys });
+    await audit(t, actor.id, 'event.setup_saved', 'event', e.id, { kind, kind_other: kindOther, features: keys });
   });
-  redirect(bk(e, formData, 'setup', { notice: formData.get('apply_preset') === 'on' ? 'Saved. The features were set from the event kind.' : 'Setup saved.' }));
+  redirect(bk(e, formData, 'setup', { notice: formData.get('apply_preset') === 'on' ? 'Saved. The features were set from the type of event.' : 'Setup saved.' }));
+}
+
+// Keeps this event's setup (type, format, features, guest settings and plan) as a template for future events.
+// Saving again under the same name replaces that template.
+export async function saveAsTemplate(formData) {
+  const e = await eventById(str(formData, 'event_id'));
+  const actor = await guard('event.create');
+  const name = str(formData, 'template_name').slice(0, 60);
+  if (!name) redirect(bk(e, formData, 'setup', { error: 'Please give the template a name.' }));
+  const org = await getOrg();
+  const settings = await templateFromEvent(db, e);
+  const row = await db.one(
+    `insert into event_templates (org_id, name, settings, created_by) values ($1,$2,$3::jsonb,$4)
+     on conflict (org_id, name) do update set settings = excluded.settings, created_by = excluded.created_by, updated_at = now()
+     returning id, (xmax = 0) as is_new`,
+    [org.id, name, JSON.stringify(settings), actor.id]
+  );
+  await audit(db, actor.id, 'template.saved', 'event_template', row.id, { name, from_event: e.id });
+  redirect(bk(e, formData, 'setup', { notice: row.is_new ? `Saved as the template "${name}". You can start a new event from it on the Events page.` : `The template "${name}" was updated.` }));
 }
 
 export async function addLandingLink(formData) {

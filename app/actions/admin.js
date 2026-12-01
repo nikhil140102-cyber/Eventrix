@@ -11,8 +11,10 @@ import { issueTemporaryLogin, setChosenPassword } from '@/lib/credentials.js';
 import { registerAttendee } from '@/lib/registration.js';
 import { appUrl, sendTemplate } from '@/lib/mail.js';
 import { seedStandardPlan } from '@/lib/plan.js';
+import { formatFields, uniqueSlug } from '@/lib/eventfields.js';
+import { applyTemplate, cleanSettings } from '@/lib/templates.js';
 import { PERMISSIONS, SYSTEM_ROLES, LOCKED_ROLES, SUPER_ONLY } from '@/lib/catalog.js';
-import { KINDS, presetFor, writeFeatures } from '@/lib/features.js';
+import { KINDS, presetFor, writeFeatures, kindOtherFrom } from '@/lib/features.js';
 
 // Every export in this file is callable from the browser, so each one checks its own permission.
 
@@ -42,21 +44,48 @@ export async function createEvent(formData) {
   const user = await guard('event.create');
   const title = str(formData, 'title');
   if (!title) redirect(url('/admin/events', { error: 'Please enter an event title.' }));
-  const slug = slugify(str(formData, 'slug') || title);
-  if (!slug) redirect(url('/admin/events', { error: 'Please enter a valid web address for the event.' }));
   const org = await getOrg();
-  const exists = await db.one('select 1 as x from events where org_id = $1 and slug = $2', [org.id, slug]);
-  if (exists) redirect(url('/admin/events', { error: 'An event with that web address already exists.' }));
+  const slug = await uniqueSlug(db, org.id, title, slugify);
   const kind = KINDS.some((k) => k.key === str(formData, 'kind')) ? str(formData, 'kind') : 'mice';
-  const row = await db.one(
-    `insert into events (org_id, slug, title, description, venue, starts_at, ends_at, status, capacity, kind)
-     values ($1,$2,$3,$4,$5,$6,$7,'draft',$8,$9) returning id`,
-    [org.id, slug, title, str(formData, 'description'), str(formData, 'venue'), fromInput(str(formData, 'starts_at')), fromInput(str(formData, 'ends_at')), optNum(str(formData, 'capacity')), kind]
-  );
-  await seedStandardPlan(db, row.id);
-  await writeFeatures(db, row.id, presetFor(kind));
-  await audit(db, user.id, 'event.created', 'event', row.id, { slug });
-  redirect(url(`/admin/events/${slug}/plan`, { notice: 'Event created as a draft with a standard plan. Rename, add or remove stages and tasks to fit.' }));
+  const kindOther = kindOtherFrom(formData, kind);
+  if (kind === 'other' && !kindOther) redirect(url('/admin/events', { error: 'Please describe the type of event (for example, a wedding or a product launch).' }));
+  const where = formatFields(formData);
+  if (where.error) redirect(url('/admin/events', { error: where.error }));
+  let template = null;
+  const templateId = str(formData, 'template_id');
+  if (templateId) {
+    if (!isUuid(templateId)) redirect(url('/admin/events', { error: 'That template was not found.' }));
+    const row = await db.one('select settings from event_templates where id = $1 and org_id = $2', [templateId, org.id]);
+    if (!row) redirect(url('/admin/events', { error: 'That template was not found.' }));
+    template = cleanSettings(row.settings);
+  }
+  const startsAt = fromInput(str(formData, 'starts_at'));
+  const id = await db.tx(async (t) => {
+    const row = await t.one(
+      `insert into events (org_id, slug, title, description, venue, format, online_url, starts_at, ends_at, status, capacity, kind, kind_other)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,'draft',$10,$11,$12) returning id`,
+      [org.id, slug, title, str(formData, 'description'), where.venue, where.format, where.online_url, startsAt, fromInput(str(formData, 'ends_at')), optNum(str(formData, 'capacity')), kind, kindOther]
+    );
+    if (template) await applyTemplate(t, row.id, { ...template, features: template.features }, startsAt);
+    else {
+      await seedStandardPlan(t, row.id);
+      await writeFeatures(t, row.id, presetFor(kind));
+    }
+    await audit(t, user.id, 'event.created', 'event', row.id, { slug, format: where.format, template: templateId || null });
+    return row.id;
+  });
+  redirect(url(`/admin/events/${slug}/plan`, { notice: template ? 'Event created as a draft from your template. Change any stage or task to fit.' : 'Event created as a draft with a standard plan. Rename, add or remove stages and tasks to fit.' }));
+}
+
+export async function deleteTemplate(formData) {
+  const user = await guard('event.create');
+  const id = str(formData, 'id');
+  const org = await getOrg();
+  if (isUuid(id)) {
+    const gone = await db.one('delete from event_templates where id = $1 and org_id = $2 returning name', [id, org.id]);
+    if (gone) await audit(db, user.id, 'template.deleted', 'event_template', id, { name: gone.name });
+  }
+  redirect(url('/admin/events', { notice: 'Template deleted. Events made from it are not affected.' }));
 }
 
 export async function updateEvent(formData) {
@@ -68,11 +97,13 @@ export async function updateEvent(formData) {
   if (!title || !EVENT_STATUS.includes(status) || !VISIBILITY.includes(visibility)) {
     redirect(back(e, formData, { error: 'Please check the event details.' }));
   }
+  const where = formatFields(formData);
+  if (where.error) redirect(back(e, formData, { error: where.error }));
   await db.query(
-    `update events set title=$2, description=$3, venue=$4, starts_at=$5, ends_at=$6, status=$7, guest_list_visibility=$8, capacity=$9 where id=$1`,
-    [e.id, title, str(formData, 'description'), str(formData, 'venue'), fromInput(str(formData, 'starts_at')), fromInput(str(formData, 'ends_at')), status, visibility, optNum(str(formData, 'capacity'))]
+    `update events set title=$2, description=$3, venue=$4, format=$5, online_url=$6, starts_at=$7, ends_at=$8, status=$9, guest_list_visibility=$10, capacity=$11 where id=$1`,
+    [e.id, title, str(formData, 'description'), where.venue, where.format, where.online_url, fromInput(str(formData, 'starts_at')), fromInput(str(formData, 'ends_at')), status, visibility, optNum(str(formData, 'capacity'))]
   );
-  await audit(db, user.id, 'event.updated', 'event', e.id, { status, visibility });
+  await audit(db, user.id, 'event.updated', 'event', e.id, { status, visibility, format: where.format });
   redirect(back(e, formData, { notice: 'Event saved.' }));
 }
 

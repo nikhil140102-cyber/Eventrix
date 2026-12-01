@@ -18,7 +18,7 @@ export default async function EmailsPage({ searchParams }) {
   const log = await db.rows('select id, to_email, subject, status, created_at from email_log order by created_at desc limit 30');
   return (
     <Dash active="emails">
-      <PageHead title="Emails" sub="Edit the wording of every email, including the samples used by each event's Email tab. Placeholders: {{name}}, {{email}}, {{company}}, {{event}}, {{date}}, {{venue}}, {{password}}, {{login_url}}, {{register_url}}, {{expires}}, {{review_url}}, and {{access}} (the login block in the acceptance email)." />
+      <PageHead title="Emails" sub="Edit the wording of every email, including the samples used by each event's Email tab. Placeholders: {{name}}, {{email}}, {{company}}, {{event}}, {{date}}, {{venue}}, {{join_link}} (the online link, empty for in-person events), {{password}}, {{login_url}}, {{register_url}}, {{expires}}, {{review_url}}, and {{access}} (the login block in the acceptance email)." />
       <Alert error={sp.error} notice={sp.notice} />
       <div className="grid even">
         {templates.map((t) => (

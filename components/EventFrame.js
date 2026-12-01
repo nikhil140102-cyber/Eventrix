@@ -5,7 +5,7 @@ import { Alert, Badge, PageHead } from '@/components/ui.js';
 import { requireUser } from '@/lib/auth.js';
 import { can } from '@/lib/permissions.js';
 import { db } from '@/lib/db.js';
-import { fmt } from '@/lib/format.js';
+import { fmt, whereText } from '@/lib/format.js';
 import { eventFeatures } from '@/lib/features.js';
 
 // [path, label, feature that must be on for the tab to show (or null)]
@@ -56,7 +56,7 @@ export default async function EventFrame({ event, tab = '', sp = {}, children })
       <PageHead
         crumb={<><Link href="/admin/events">Events</Link> / {event.title}</>}
         title={<>{event.title} <Badge>{event.status}</Badge></>}
-        sub={`${fmt(event.starts_at, event.timezone) || 'Date to be announced'} · ${event.venue || 'Venue to be announced'}`}
+        sub={`${fmt(event.starts_at, event.timezone) || 'Date to be announced'} · ${whereText(event)}`}
       >
         {event.status === 'open' ? <Link className="btn secondary small" href={`/e/${event.slug}`}>Public page</Link> : null}
         <Link className="btn secondary small" href={`/staff/${event.slug}`}>Event-day view</Link>

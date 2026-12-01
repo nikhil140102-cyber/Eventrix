@@ -2,7 +2,8 @@ import EventFrame, { Hid, loadAdminEvent } from '@/components/EventFrame.js';
 import { Progress, Stat } from '@/components/ui.js';
 import { deleteEvent, updateEvent } from '@/app/actions/admin.js';
 import { db } from '@/lib/db.js';
-import { toInput } from '@/lib/format.js';
+import { toInput, FORMATS } from '@/lib/format.js';
+import FormatPicker from '@/components/FormatPicker.js';
 
 export const dynamic = 'force-dynamic';
 
@@ -37,8 +38,8 @@ export default async function EventDetails({ params, searchParams }) {
             <select id="status" name="status" defaultValue={e.status}><option value="draft">Draft (hidden)</option><option value="open">Open for registration</option><option value="closed">Closed</option><option value="archived">Archived</option></select></div>
           <div><label htmlFor="vis">Guest list shown to attendees</label>
             <select id="vis" name="guest_list_visibility" defaultValue={e.guest_list_visibility}><option value="hidden">Hidden</option><option value="names">Names only</option><option value="names_company">Names and companies</option></select></div>
-          <div><label htmlFor="capacity">Capacity (places)</label><input id="capacity" name="capacity" type="number" min="0" defaultValue={e.capacity ?? ''} placeholder="No limit" /></div>
-          <div><label htmlFor="venue">Venue</label><input id="venue" name="venue" defaultValue={e.venue} /></div>
+          <div><label htmlFor="capacity">Capacity (seats)</label><input id="capacity" name="capacity" type="number" min="0" defaultValue={e.capacity ?? ''} placeholder="No limit" /></div>
+          <FormatPicker formats={FORMATS} defaultFormat={e.format} defaultVenue={e.venue} defaultLink={e.online_url} />
         </div>
         <label htmlFor="description">Description</label><textarea id="description" name="description" defaultValue={e.description} />
         <button>Save event</button>

@@ -3,7 +3,7 @@
 import { redirect } from 'next/navigation';
 import { db } from '@/lib/db.js';
 import { guard, str, url } from '@/lib/guard.js';
-import { fmt, isEmail, isUuid } from '@/lib/format.js';
+import { fmt, isEmail, isUuid, joinLink, whereText } from '@/lib/format.js';
 import { can } from '@/lib/permissions.js';
 import { audit } from '@/lib/audit.js';
 import { hashPassword, randomPassword, TEMP_PASSWORD_HOURS } from '@/lib/passwords.js';
@@ -44,7 +44,8 @@ export async function sendBulkEmail(formData) {
   const baseVars = {
     event: e.title,
     date: e.starts_at ? fmt(e.starts_at, e.timezone) : 'To be announced',
-    venue: e.venue || 'To be announced',
+    venue: whereText(e, 'To be announced'),
+    join_link: joinLink(e),
     login_url: `${appUrl()}/login`,
     register_url: `${appUrl()}/e/${e.slug}`,
     review_url: e.google_review_url || '',

@@ -82,6 +82,18 @@ The Email tab (needs the `email.send` permission, given to Owner and Admin) send
 
 Also: registration with a temporary password and forced change, attendee portal (agenda, contacts, guest list, one vote per poll, feedback), CSV export, email templates and sent log, audit log, and database views `v_attendee_portal`, `v_guest_list`, `v_poll_results`, `v_event_dashboard`, `v_registrations_daily`, `v_feedback_summary`.
 
+## Event format and templates (update 6)
+
+**Format.** Every event is Offline (in person), Online or Hybrid. Choose it on the New event form and change it later on the event's Details tab. The form shows only what applies: a venue for Offline and Hybrid, a join link for Online and Hybrid. The join link is never shown on the public page. Confirmed guests see a "Join online" card in their portal, and it is also available as `{{join_link}}` in email templates and in the calendar invite.
+
+**Event type.** Choose Evening event, MICE / off-site or Other (please describe). For Other, type a short description; it is required.
+
+**Web address.** The event's web address is created from its title. If the title is used before, a number is added (`-2`, `-3`). The old "Web address" field is gone from the form.
+
+**Templates.** On an event's Setup tab, "Save as a template" stores its type, format, capacity, description, approval and guest-list settings, switched-on modules, and the plan (stages and tasks, as days before or after the start). Saving under an existing name replaces that template. When you create an event, "Start from" copies a template, and the plan dates are moved to the new start date. Templates are shared across the organisation. Anyone with the `event.create` permission can save, use or delete them. Deleting a template does not change events made from it. This needs migration `008_event_format_templates`, which runs automatically on the first request.
+
+**Sample events.** A local or demo database (and any production database started with `SEED_DEMO=1`) gets four sample events once: Product Launch Webinar (online), Annual Partner Conference 2027 (hybrid), Sharma Wedding Celebration (type Other, offline) and Leadership Off-site, Goa (offline), plus a "Hybrid conference" template. They are added only once, so deleting them keeps them deleted. A normal production database gets none.
+
 ## People database
 
 Admin, Owner and Super Admin get a **Database** item in the sidebar: one row per email address, built from every registration and every guest list across all events (cancelled and rejected registrations and guests without an email are left out). Filter by event, registered / guest list, attended or never attended, and contact status; search by name, email or company. **Download CSV** gives exactly what the filter shows. **Do not contact** marks a person across every event; they are hidden by default and left out of the CSV. Permissions: `database.view` and `database.export` (tick them for other roles on the Roles page). Guests now also carry a phone number; the guest import sheet is Name, Email, Phone, Company, Status.

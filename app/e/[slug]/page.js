@@ -4,7 +4,7 @@ import Shell from '@/components/Shell.js';
 import { Alert } from '@/components/ui.js';
 import { registerForEvent } from '@/app/actions/register.js';
 import { db } from '@/lib/db.js';
-import { fmt, fmtTime } from '@/lib/format.js';
+import { fmt, fmtTime, whereText } from '@/lib/format.js';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,7 +20,7 @@ export default async function EventPage({ params, searchParams }) {
   return (
     <Shell>
       <h1>{event.title}</h1>
-      <p className="muted">{fmt(event.starts_at, event.timezone) || 'Date to be announced'} · {event.venue || 'Venue to be announced'}</p>
+      <p className="muted">{fmt(event.starts_at, event.timezone) || 'Date to be announced'} · {whereText(event)}</p>
       <Alert error={sp.error} />
       {sp.registered && sp.pending ? (
         <p className="alert ok">

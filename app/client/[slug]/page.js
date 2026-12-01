@@ -5,7 +5,7 @@ import { Badge, PageHead, Stat } from '@/components/ui.js';
 import { requireUser } from '@/lib/auth.js';
 import { can } from '@/lib/permissions.js';
 import { db } from '@/lib/db.js';
-import { fmt } from '@/lib/format.js';
+import { fmt, whereText } from '@/lib/format.js';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,7 +32,7 @@ export default async function ClientEvent({ params }) {
   );
   return (
     <Dash active="client">
-      <PageHead crumb={<><Link href="/client">Your events</Link> / {event.title}</>} title={<>{event.title} <Badge>{event.status}</Badge></>} sub={`${fmt(event.starts_at, event.timezone) || 'Date to be announced'} · ${event.venue || 'Venue to be announced'}`} />
+      <PageHead crumb={<><Link href="/client">Your events</Link> / {event.title}</>} title={<>{event.title} <Badge>{event.status}</Badge></>} sub={`${fmt(event.starts_at, event.timezone) || 'Date to be announced'} · ${whereText(event)}`} />
       <div className="grid stats">
         <Stat value={s.registrations} label="Registered" note={event.capacity ? `of ${event.capacity} places` : null} />
         <Stat value={s.confirmed + s.attended} label="Confirmed" />

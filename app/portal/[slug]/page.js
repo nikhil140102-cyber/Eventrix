@@ -7,7 +7,7 @@ import { deleteMyDocument, uploadDocument } from '@/app/actions/documents.js';
 import { requireUser } from '@/lib/auth.js';
 import { can } from '@/lib/permissions.js';
 import { db } from '@/lib/db.js';
-import { fmt, fmtDay, fmtTime } from '@/lib/format.js';
+import { fmt, fmtDay, fmtTime, joinLink, whereText } from '@/lib/format.js';
 import { eventFeatures } from '@/lib/features.js';
 import { DOC_LABEL, DOC_TYPES } from '@/lib/docstore.js';
 import { getSetting } from '@/lib/settings.js';
@@ -71,7 +71,7 @@ export default async function PortalEvent({ params, searchParams }) {
   if (gated) {
     return (
       <Dash active={`event:${event.slug}`}>
-        <PageHead title={<>{event.title} <Badge>{event.registration_status}</Badge></>} sub={`${fmt(event.starts_at, event.timezone) || 'Date to be announced'} · ${event.venue || 'Venue to be announced'}`} />
+        <PageHead title={<>{event.title} <Badge>{event.registration_status}</Badge></>} sub={`${fmt(event.starts_at, event.timezone) || 'Date to be announced'} · ${whereText(ev)}`} />
         <Alert error={sp.error} notice={sp.notice} />
         {event.registration_status === 'pending' ? (
           <p className="alert info">Your registration is waiting for approval. We will email you as soon as it is accepted, and your itinerary will appear here.</p>
@@ -126,8 +126,15 @@ export default async function PortalEvent({ params, searchParams }) {
 
   return (
     <Dash active={`event:${event.slug}`}>
-      <PageHead title={<>{event.title} <Badge>{event.registration_status}</Badge></>} sub={`${fmt(event.starts_at, event.timezone) || 'Date to be announced'} · ${event.venue || 'Venue to be announced'}`} />
+      <PageHead title={<>{event.title} <Badge>{event.registration_status}</Badge></>} sub={`${fmt(event.starts_at, event.timezone) || 'Date to be announced'} · ${whereText(ev)}`} />
       <Alert error={sp.error} notice={sp.notice} />
+      {confirmed && joinLink(ev) ? (
+        <div className="card">
+          <h2>Join online</h2>
+          <p className="muted small">Use this link at the time of the event. Please do not share it.</p>
+          <a className="btn" href={joinLink(ev)} target="_blank" rel="noopener noreferrer">Open the online link</a>
+        </div>
+      ) : null}
       {event.registration_status === 'waitlisted' ? <p className="alert error" style={{ background: '#fff4d6', color: '#9a6700' }}>You are on the waitlist. We will email you if a place opens up.</p> : null}
       <div className="card"><p>{event.description}</p></div>
 

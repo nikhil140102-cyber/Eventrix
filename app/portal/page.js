@@ -5,7 +5,7 @@ import { Badge, PageHead } from '@/components/ui.js';
 import { requireUser } from '@/lib/auth.js';
 import { userPermissions } from '@/lib/permissions.js';
 import { db } from '@/lib/db.js';
-import { fmt } from '@/lib/format.js';
+import { fmt, whereText } from '@/lib/format.js';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,6 +16,7 @@ export default async function PortalHome() {
     `select * from v_attendee_portal where user_id = $1 and registration_status <> 'cancelled' order by starts_at nulls last`,
     [user.id]
   );
+  const held = new Map((await db.rows('select id, format, venue from events where id = any($1::uuid[])', [events.map((e) => e.event_id)])).map((r) => [r.id, r]));
   return (
     <Dash active="portal">
       <PageHead title="My events" sub={`Hello ${user.full_name || user.email}. Your registrations are below.`} />
@@ -25,7 +26,7 @@ export default async function PortalHome() {
           <Link key={e.registration_id} href={`/portal/${e.slug}`} style={{ color: 'inherit', textDecoration: 'none' }}>
             <div className="card hover flat">
               <div className="row between"><h2 style={{ margin: 0 }}>{e.title}</h2><Badge>{e.registration_status}</Badge></div>
-              <p className="muted">{fmt(e.starts_at, e.timezone) || 'Date to be announced'}<br />{e.venue || 'Venue to be announced'}</p>
+              <p className="muted">{fmt(e.starts_at, e.timezone) || 'Date to be announced'}<br />{whereText(held.get(e.event_id) || e)}</p>
               <span className="btn small" style={{ marginTop: 6 }}>Open event</span>
             </div>
           </Link>
