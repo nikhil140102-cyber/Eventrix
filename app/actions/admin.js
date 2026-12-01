@@ -1,0 +1,747 @@
+'use server';
+
+import { redirect } from 'next/navigation';
+import { db } from '@/lib/db.js';
+import { guard, str, url } from '@/lib/guard.js';
+import { fromInput, isEmail, isUuid, slugify } from '@/lib/format.js';
+import { getOrg } from '@/lib/permissions.js';
+import { audit } from '@/lib/audit.js';
+import { hashPassword, randomPassword } from '@/lib/passwords.js';
+import { issueTemporaryLogin, setChosenPassword } from '@/lib/credentials.js';
+import { registerAttendee } from '@/lib/registration.js';
+import { appUrl, sendTemplate } from '@/lib/mail.js';
+import { seedStandardPlan } from '@/lib/plan.js';
+import { PERMISSIONS, SYSTEM_ROLES, LOCKED_ROLES, SUPER_ONLY } from '@/lib/catalog.js';
+import { KINDS, presetFor, writeFeatures } from '@/lib/features.js';
+
+// Every export in this file is callable from the browser, so each one checks its own permission.
+
+const VISIBILITY = ['hidden', 'names', 'names_company'];
+const EVENT_STATUS = ['draft', 'open', 'closed', 'archived'];
+const REG_STATUS = ['pending', 'confirmed', 'waitlisted', 'cancelled', 'attended', 'rejected'];
+const TABS = ['registrations', 'guests', 'agenda', 'contacts', 'polls', 'feedback', 'plan', 'email', 'setup', 'itinerary', 'travel', 'documents'];
+
+async function eventById(id) {
+  if (!isUuid(id)) redirect('/forbidden');
+  const e = await db.one('select id, slug, title from events where id = $1', [id]);
+  if (!e) redirect('/forbidden');
+  return e;
+}
+
+// Where to go after an event action: the same tab the form was on.
+function back(e, formData, params = {}) {
+  const tab = str(formData, 'tab');
+  return url(`/admin/events/${e.slug}${TABS.includes(tab) ? `/${tab}` : ''}`, params);
+}
+
+const optNum = (v) => (v === '' || v == null ? null : Number.isFinite(Number(v)) ? Math.max(0, Math.floor(Number(v))) : null);
+
+/* ---------- Events ---------- */
+
+export async function createEvent(formData) {
+  const user = await guard('event.create');
+  const title = str(formData, 'title');
+  if (!title) redirect(url('/admin/events', { error: 'Please enter an event title.' }));
+  const slug = slugify(str(formData, 'slug') || title);
+  if (!slug) redirect(url('/admin/events', { error: 'Please enter a valid web address for the event.' }));
+  const org = await getOrg();
+  const exists = await db.one('select 1 as x from events where org_id = $1 and slug = $2', [org.id, slug]);
+  if (exists) redirect(url('/admin/events', { error: 'An event with that web address already exists.' }));
+  const kind = KINDS.some((k) => k.key === str(formData, 'kind')) ? str(formData, 'kind') : 'mice';
+  const row = await db.one(
+    `insert into events (org_id, slug, title, description, venue, starts_at, ends_at, status, capacity, kind)
+     values ($1,$2,$3,$4,$5,$6,$7,'draft',$8,$9) returning id`,
+    [org.id, slug, title, str(formData, 'description'), str(formData, 'venue'), fromInput(str(formData, 'starts_at')), fromInput(str(formData, 'ends_at')), optNum(str(formData, 'capacity')), kind]
+  );
+  await seedStandardPlan(db, row.id);
+  await writeFeatures(db, row.id, presetFor(kind));
+  await audit(db, user.id, 'event.created', 'event', row.id, { slug });
+  redirect(url(`/admin/events/${slug}/plan`, { notice: 'Event created as a draft with a standard plan. Rename, add or remove stages and tasks to fit.' }));
+}
+
+export async function updateEvent(formData) {
+  const e = await eventById(str(formData, 'event_id'));
+  const user = await guard('event.edit', e.id);
+  const title = str(formData, 'title');
+  const status = str(formData, 'status');
+  const visibility = str(formData, 'guest_list_visibility');
+  if (!title || !EVENT_STATUS.includes(status) || !VISIBILITY.includes(visibility)) {
+    redirect(back(e, formData, { error: 'Please check the event details.' }));
+  }
+  await db.query(
+    `update events set title=$2, description=$3, venue=$4, starts_at=$5, ends_at=$6, status=$7, guest_list_visibility=$8, capacity=$9 where id=$1`,
+    [e.id, title, str(formData, 'description'), str(formData, 'venue'), fromInput(str(formData, 'starts_at')), fromInput(str(formData, 'ends_at')), status, visibility, optNum(str(formData, 'capacity'))]
+  );
+  await audit(db, user.id, 'event.updated', 'event', e.id, { status, visibility });
+  redirect(back(e, formData, { notice: 'Event saved.' }));
+}
+
+export async function deleteEvent(formData) {
+  const e = await eventById(str(formData, 'event_id'));
+  const user = await guard('event.edit', e.id);
+  const row = await db.one(
+    `select e.status, (select count(*) from registrations r where r.event_id = e.id)::int as regs from events e where e.id = $1`,
+    [e.id]
+  );
+  if (row.status !== 'draft' || row.regs > 0) {
+    redirect(back(e, formData, { error: 'Only a draft event with no registrations can be deleted. Archive it instead.' }));
+  }
+  await db.query('delete from events where id = $1', [e.id]);
+  await audit(db, user.id, 'event.deleted', 'event', e.id, { slug: e.slug });
+  redirect(url('/admin/events', { notice: `${e.title} was deleted.` }));
+}
+
+/* ---------- Agenda ---------- */
+
+export async function addSession(formData) {
+  const e = await eventById(str(formData, 'event_id'));
+  await guard('event.edit', e.id);
+  const title = str(formData, 'title');
+  if (!title) redirect(back(e, formData, { error: 'Please enter a session title.' }));
+  await db.query(
+    `insert into event_sessions (event_id, title, speaker, starts_at, ends_at, position)
+     values ($1,$2,$3,$4,$5,(select coalesce(max(position),0)+1 from event_sessions where event_id=$1))`,
+    [e.id, title, str(formData, 'speaker'), fromInput(str(formData, 'starts_at')), fromInput(str(formData, 'ends_at'))]
+  );
+  redirect(back(e, formData, { notice: 'Session added.' }));
+}
+
+export async function updateSession(formData) {
+  const e = await eventById(str(formData, 'event_id'));
+  await guard('event.edit', e.id);
+  const id = str(formData, 'id');
+  const title = str(formData, 'title');
+  if (!isUuid(id) || !title) redirect(back(e, formData, { error: 'A session needs a title.' }));
+  await db.query(
+    `update event_sessions set title=$3, speaker=$4, starts_at=$5, ends_at=$6, position=$7 where id=$1 and event_id=$2`,
+    [id, e.id, title, str(formData, 'speaker'), fromInput(str(formData, 'starts_at')), fromInput(str(formData, 'ends_at')), optNum(str(formData, 'position')) ?? 0]
+  );
+  redirect(back(e, formData, { notice: 'Session saved.' }));
+}
+
+export async function deleteSession(formData) {
+  const e = await eventById(str(formData, 'event_id'));
+  await guard('event.edit', e.id);
+  if (isUuid(str(formData, 'id'))) await db.query('delete from event_sessions where id=$1 and event_id=$2', [str(formData, 'id'), e.id]);
+  redirect(back(e, formData, { notice: 'Session removed.' }));
+}
+
+/* ---------- Contacts ---------- */
+
+// A contact can serve one guest group; empty means everyone.
+async function contactGroup(eventId, groupId) {
+  if (!isUuid(groupId)) return null;
+  const g = await db.one('select id from event_groups where id = $1 and event_id = $2', [groupId, eventId]);
+  return g ? g.id : null;
+}
+
+export async function addContact(formData) {
+  const e = await eventById(str(formData, 'event_id'));
+  await guard('contact.manage', e.id);
+  const name = str(formData, 'name');
+  if (!name) redirect(back(e, formData, { error: 'Please enter a name for the contact.' }));
+  const grp = await contactGroup(e.id, str(formData, 'group_id'));
+  await db.query(
+    `insert into event_contacts (event_id, name, role_title, phone, email, whatsapp, is_escalation, group_id, position)
+     values ($1,$2,$3,$4,$5,$6,$7,$8,(select coalesce(max(position),0)+1 from event_contacts where event_id=$1))`,
+    [e.id, name, str(formData, 'role_title'), str(formData, 'phone'), str(formData, 'email'), str(formData, 'whatsapp'), formData.get('is_escalation') === 'on', grp]
+  );
+  redirect(back(e, formData, { notice: 'Contact added.' }));
+}
+
+export async function updateContact(formData) {
+  const e = await eventById(str(formData, 'event_id'));
+  await guard('contact.manage', e.id);
+  const id = str(formData, 'id');
+  const name = str(formData, 'name');
+  if (!isUuid(id) || !name) redirect(back(e, formData, { error: 'A contact needs a name.' }));
+  const grp = await contactGroup(e.id, str(formData, 'group_id'));
+  await db.query(`update event_contacts set name=$3, role_title=$4, phone=$5, email=$6, whatsapp=$7, is_escalation=$8, group_id=$9 where id=$1 and event_id=$2`, [
+    id, e.id, name, str(formData, 'role_title'), str(formData, 'phone'), str(formData, 'email'), str(formData, 'whatsapp'), formData.get('is_escalation') === 'on', grp,
+  ]);
+  redirect(back(e, formData, { notice: 'Contact saved.' }));
+}
+
+export async function deleteContact(formData) {
+  const e = await eventById(str(formData, 'event_id'));
+  await guard('contact.manage', e.id);
+  if (isUuid(str(formData, 'id'))) await db.query('delete from event_contacts where id=$1 and event_id=$2', [str(formData, 'id'), e.id]);
+  redirect(back(e, formData, { notice: 'Contact removed.' }));
+}
+
+/* ---------- Guests ---------- */
+
+export async function addGuest(formData) {
+  const e = await eventById(str(formData, 'event_id'));
+  await guard('guest.manage', e.id);
+  const name = str(formData, 'full_name');
+  const email = str(formData, 'email').toLowerCase();
+  if (!name) redirect(back(e, formData, { error: 'Please enter the guest name.' }));
+  if (email && !isEmail(email)) redirect(back(e, formData, { error: 'That guest email does not look right.' }));
+  await db.query('insert into guests (event_id, full_name, company, email, phone, status) values ($1,$2,$3,$4,$5,$6)', [
+    e.id, name, str(formData, 'company'), email, str(formData, 'phone').slice(0, 40), ['invited', 'confirmed', 'attended'].includes(str(formData, 'status')) ? str(formData, 'status') : 'invited',
+  ]);
+  redirect(back(e, formData, { notice: 'Guest added.' }));
+}
+
+export async function updateGuest(formData) {
+  const e = await eventById(str(formData, 'event_id'));
+  await guard('guest.manage', e.id);
+  const id = str(formData, 'id');
+  const name = str(formData, 'full_name');
+  const email = str(formData, 'email').toLowerCase();
+  const status = str(formData, 'status');
+  if (!isUuid(id) || !name) redirect(back(e, formData, { error: 'A guest needs a name.' }));
+  if (email && !isEmail(email)) redirect(back(e, formData, { error: 'That guest email does not look right.' }));
+  if (!['invited', 'confirmed', 'attended'].includes(status)) redirect(back(e, formData, { error: 'Invalid guest status.' }));
+  await db.query('update guests set full_name=$3, company=$4, email=$5, phone=$7, status=$6 where id=$1 and event_id=$2', [id, e.id, name, str(formData, 'company'), email, status, str(formData, 'phone').slice(0, 40)]);
+  redirect(back(e, formData, { notice: 'Guest saved.' }));
+}
+
+export async function deleteGuest(formData) {
+  const e = await eventById(str(formData, 'event_id'));
+  await guard('guest.manage', e.id);
+  if (isUuid(str(formData, 'id'))) await db.query('delete from guests where id=$1 and event_id=$2', [str(formData, 'id'), e.id]);
+  redirect(back(e, formData, { notice: 'Guest removed.' }));
+}
+
+/* ---------- Registrations ---------- */
+
+export async function addRegistration(formData) {
+  const e = await eventById(str(formData, 'event_id'));
+  const actor = await guard('registration.manage', e.id);
+  const event = await db.one('select * from events where id = $1', [e.id]);
+  const status = REG_STATUS.includes(str(formData, 'status')) ? str(formData, 'status') : 'confirmed';
+  const r = await registerAttendee({
+    event,
+    email: str(formData, 'email'),
+    fullName: str(formData, 'full_name'),
+    phone: str(formData, 'phone'),
+    company: str(formData, 'company'),
+    jobTitle: str(formData, 'job_title'),
+    status,
+    actorId: actor.id,
+    chosenPassword: formData.get('password') ? String(formData.get('password')) : '',
+  });
+  if (r.error) redirect(back(e, formData, { error: r.error }));
+  redirect(back(e, formData, { notice: r.isNew ? (formData.get('password') ? 'Registration added. The password you set is active.' : 'Registration added. A temporary login was emailed.') : 'Registration added. They already had an account, so we told them to log in.' }));
+}
+
+// Edit a registration row: the person's contact details and the registration status.
+export async function updateRegistration(formData) {
+  const e = await eventById(str(formData, 'event_id'));
+  const actor = await guard('registration.manage', e.id);
+  const id = str(formData, 'id');
+  const status = str(formData, 'status');
+  const name = str(formData, 'full_name');
+  if (!isUuid(id) || !REG_STATUS.includes(status) || !name) redirect(back(e, formData, { error: 'Please check the registration details.' }));
+  const reg = await db.one('select user_id from registrations where id=$1 and event_id=$2', [id, e.id]);
+  if (!reg) redirect(back(e, formData, { error: 'Registration not found.' }));
+  await db.tx(async (t) => {
+    await t.query(
+      `update registrations set status=$2, checked_in_at = case when $2 = 'attended' then coalesce(checked_in_at, now()) else null end where id=$1`,
+      [id, status]
+    );
+    await t.query(`update users set full_name=$2, company=$3, phone=$4, job_title=$5, updated_at=now() where id=$1`, [
+      reg.user_id, name, str(formData, 'company'), str(formData, 'phone'), str(formData, 'job_title'),
+    ]);
+    // Guest group (only when the form has the field, so older forms keep working).
+    if (formData.has('group_id')) {
+      const g = str(formData, 'group_id');
+      const grp = isUuid(g) ? await t.one('select id from event_groups where id = $1 and event_id = $2', [g, e.id]) : null;
+      await t.query('update registrations set group_id = $2 where id = $1', [id, grp ? grp.id : null]);
+    }
+    await audit(t, actor.id, 'registration.updated', 'registration', id, { status });
+  });
+  redirect(back(e, formData, { notice: 'Registration saved.' }));
+}
+
+export async function removeRegistration(formData) {
+  const e = await eventById(str(formData, 'event_id'));
+  const actor = await guard('registration.manage', e.id);
+  const id = str(formData, 'id');
+  const reg = isUuid(id) ? await db.one('select user_id from registrations where id=$1 and event_id=$2', [id, e.id]) : null;
+  if (reg) {
+    await db.tx(async (t) => {
+      await t.query('delete from registrations where id=$1', [id]);
+      await t.query(
+        `delete from memberships where user_id=$1 and event_id=$2 and role_id = (select id from roles where key='attendee')`,
+        [reg.user_id, e.id]
+      );
+      await audit(t, actor.id, 'registration.removed', 'registration', id);
+    });
+  }
+  redirect(back(e, formData, { notice: 'Registration removed.' }));
+}
+
+export async function resendLogin(formData) {
+  const e = await eventById(str(formData, 'event_id'));
+  const actor = await guard('registration.resend_login', e.id);
+  const userId = str(formData, 'user_id');
+  if (!isUuid(userId)) redirect(back(e, formData, { error: 'Invalid user.' }));
+  // Only people registered for this event can be reached from here.
+  const target = await db.one(
+    `select u.id, u.email, u.full_name from users u join registrations r on r.user_id = u.id
+      where u.id = $1 and r.event_id = $2 and u.status <> 'disabled'`,
+    [userId, e.id]
+  );
+  if (!target) redirect(back(e, formData, { error: 'That person is not registered for this event.' }));
+  await issueTemporaryLogin(target, 'login_reset');
+  await audit(db, actor.id, 'user.login_resent', 'user', target.id, { by: 'admin', event: e.slug });
+  redirect(back(e, formData, { notice: `A new temporary login was emailed to ${target.email}.` }));
+}
+
+/* ---------- Polls ---------- */
+
+async function pollEvent(pollId) {
+  if (!isUuid(pollId)) redirect('/forbidden');
+  const p = await db.one('select p.id, p.event_id from polls p where p.id = $1', [pollId]);
+  if (!p) redirect('/forbidden');
+  return { poll: p, event: await eventById(p.event_id) };
+}
+
+export async function createPoll(formData) {
+  const e = await eventById(str(formData, 'event_id'));
+  const user = await guard('poll.manage', e.id);
+  const question = str(formData, 'question');
+  const options = String(formData.get('options') ?? '').split('\n').map((s) => s.trim()).filter(Boolean).slice(0, 10);
+  if (!question || options.length < 2) redirect(back(e, formData, { error: 'A poll needs a question and at least two options (one per line).' }));
+  const pollId = await db.tx(async (t) => {
+    const p = await t.one(`insert into polls (event_id, question, status) values ($1,$2,'draft') returning id`, [e.id, question]);
+    for (let i = 0; i < options.length; i++) await t.query('insert into poll_options (poll_id, label, position) values ($1,$2,$3)', [p.id, options[i], i]);
+    return p.id;
+  });
+  await audit(db, user.id, 'poll.created', 'poll', pollId);
+  redirect(back(e, formData, { notice: 'Poll created as a draft. Open it when you are ready.' }));
+}
+
+export async function updatePoll(formData) {
+  const { poll, event: e } = await pollEvent(str(formData, 'poll_id'));
+  await guard('poll.manage', e.id);
+  const question = str(formData, 'question');
+  if (!question) redirect(back(e, formData, { error: 'A poll needs a question.' }));
+  await db.query('update polls set question=$2 where id=$1', [poll.id, question]);
+  redirect(back(e, formData, { notice: 'Poll saved.' }));
+}
+
+export async function deletePoll(formData) {
+  const e = await eventById(str(formData, 'event_id'));
+  const user = await guard('poll.manage', e.id);
+  const id = str(formData, 'id');
+  if (isUuid(id)) {
+    await db.query('delete from polls where id=$1 and event_id=$2', [id, e.id]);
+    await audit(db, user.id, 'poll.deleted', 'poll', id);
+  }
+  redirect(back(e, formData, { notice: 'Poll deleted.' }));
+}
+
+export async function updateOption(formData) {
+  const { poll, event: e } = await pollEvent(str(formData, 'poll_id'));
+  await guard('poll.manage', e.id);
+  const id = str(formData, 'id');
+  const label = str(formData, 'label');
+  if (!isUuid(id) || !label) redirect(back(e, formData, { error: 'An option needs a label.' }));
+  await db.query('update poll_options set label=$3 where id=$1 and poll_id=$2', [id, poll.id, label]);
+  redirect(back(e, formData, { notice: 'Option saved.' }));
+}
+
+export async function addOption(formData) {
+  const { poll, event: e } = await pollEvent(str(formData, 'poll_id'));
+  await guard('poll.manage', e.id);
+  const label = str(formData, 'label');
+  if (!label) redirect(back(e, formData, { error: 'Please type the new option.' }));
+  await db.query(
+    `insert into poll_options (poll_id, label, position) values ($1,$2,(select coalesce(max(position),-1)+1 from poll_options where poll_id=$1))`,
+    [poll.id, label]
+  );
+  redirect(back(e, formData, { notice: 'Option added.' }));
+}
+
+export async function deleteOption(formData) {
+  const { poll, event: e } = await pollEvent(str(formData, 'poll_id'));
+  await guard('poll.manage', e.id);
+  const id = str(formData, 'id');
+  if (!isUuid(id)) redirect(back(e, formData));
+  const info = await db.one(
+    `select (select count(*) from poll_options where poll_id=$1)::int as total, (select count(*) from poll_votes where option_id=$2)::int as votes`,
+    [poll.id, id]
+  );
+  if (info.total <= 2) redirect(back(e, formData, { error: 'A poll needs at least two options.' }));
+  if (info.votes > 0) redirect(back(e, formData, { error: 'That option already has votes. Rename it instead, or delete the whole poll.' }));
+  await db.query('delete from poll_options where id=$1 and poll_id=$2', [id, poll.id]);
+  redirect(back(e, formData, { notice: 'Option removed.' }));
+}
+
+/* ---------- Feedback ---------- */
+
+export async function saveFeedbackForm(formData) {
+  const e = await eventById(str(formData, 'event_id'));
+  await guard('feedback.manage', e.id);
+  const status = str(formData, 'status');
+  if (!['draft', 'open', 'closed'].includes(status)) redirect(back(e, formData, { error: 'Invalid feedback status.' }));
+  await db.query(
+    `insert into feedback_forms (event_id, title, status) values ($1,$2,$3)
+     on conflict (event_id) do update set title = excluded.title, status = excluded.status`,
+    [e.id, str(formData, 'title') || 'Event feedback', status]
+  );
+  redirect(back(e, formData, { notice: 'Feedback form saved.' }));
+}
+
+export async function addFeedbackQuestion(formData) {
+  const e = await eventById(str(formData, 'event_id'));
+  await guard('feedback.manage', e.id);
+  const prompt = str(formData, 'prompt');
+  const kind = str(formData, 'kind');
+  if (!prompt || !['rating', 'text'].includes(kind)) redirect(back(e, formData, { error: 'Please enter a question.' }));
+  const form = await db.one(
+    `insert into feedback_forms (event_id) values ($1) on conflict (event_id) do update set title = feedback_forms.title returning id`,
+    [e.id]
+  );
+  await db.query(
+    `insert into feedback_questions (form_id, prompt, kind, position) values ($1,$2,$3,(select coalesce(max(position),0)+1 from feedback_questions where form_id=$1))`,
+    [form.id, prompt, kind]
+  );
+  redirect(back(e, formData, { notice: 'Question added.' }));
+}
+
+export async function updateFeedbackQuestion(formData) {
+  const e = await eventById(str(formData, 'event_id'));
+  await guard('feedback.manage', e.id);
+  const id = str(formData, 'id');
+  const prompt = str(formData, 'prompt');
+  if (!isUuid(id) || !prompt) redirect(back(e, formData, { error: 'A question cannot be empty.' }));
+  // The type (rating or text) is fixed once created, because answers already collected depend on it.
+  await db.query(
+    `update feedback_questions set prompt=$2, position=$3 where id=$1 and form_id in (select id from feedback_forms where event_id=$4)`,
+    [id, prompt, optNum(str(formData, 'position')) ?? 0, e.id]
+  );
+  redirect(back(e, formData, { notice: 'Question saved.' }));
+}
+
+export async function deleteFeedbackQuestion(formData) {
+  const e = await eventById(str(formData, 'event_id'));
+  await guard('feedback.manage', e.id);
+  const id = str(formData, 'id');
+  if (isUuid(id)) {
+    const n = await db.one('select count(*)::int as n from feedback_answers where question_id=$1', [id]);
+    if (n.n > 0) redirect(back(e, formData, { error: 'People have already answered that question. Edit its wording instead of deleting it.' }));
+    await db.query(`delete from feedback_questions where id=$1 and form_id in (select id from feedback_forms where event_id=$2)`, [id, e.id]);
+  }
+  redirect(back(e, formData, { notice: 'Question removed.' }));
+}
+
+/* ---------- Email templates ---------- */
+
+export async function saveTemplate(formData) {
+  const user = await guard('email.template');
+  const key = str(formData, 'key');
+  const subject = str(formData, 'subject');
+  const body = String(formData.get('body') ?? '').trim();
+  if (!subject || !body) redirect(url('/admin/emails', { error: 'Subject and body cannot be empty.' }));
+  const r = await db.one('update email_templates set subject=$2, body=$3, updated_at=now() where key=$1 returning key', [key, subject, body]);
+  if (!r) redirect(url('/admin/emails', { error: 'Unknown template.' }));
+  await audit(db, user.id, 'email_template.updated', 'email_template', key);
+  redirect(url('/admin/emails', { notice: 'Template saved.' }));
+}
+
+/* ---------- Users (user.manage: owners and admins) and roles (role.manage: owners) ---------- */
+
+const usersBack = (formData, params = {}) => {
+  const r = str(formData, 'return_to');
+  return url(r.startsWith('/admin/users') || r === '/admin/platform' ? r.split('?')[0] : '/admin/users', params);
+};
+
+// Who may change whom. Super Admin sits above Owner, Owner above Admin:
+//  - only a Super Admin can change a Super Admin account or give or remove the Super Admin role;
+//  - an Owner (or a Super Admin) can change Owner accounts and give the Owner and Admin roles;
+//  - an Admin manages everyone else, but cannot touch Owner or Super Admin accounts, and cannot hand out
+//    the Owner, Admin or Super Admin role (that would let them promote themselves).
+async function holdsRole(userId, key) {
+  return !!(await db.one(`select 1 as x from memberships m join roles r on r.id = m.role_id where m.user_id = $1 and r.key = $2 limit 1`, [userId, key]));
+}
+async function isOwnerUser(userId) { return holdsRole(userId, 'owner'); }
+async function isSuperUser(userId) { return holdsRole(userId, 'super_admin'); }
+async function guardTarget(actor, targetId, backTo) {
+  if (targetId === actor.id) return;
+  const actorSuper = await isSuperUser(actor.id);
+  if (!actorSuper && (await isSuperUser(targetId))) redirect(url(backTo, { error: 'Only a Super Admin can change a Super Admin account.' }));
+  if (!actorSuper && (await isOwnerUser(targetId)) && !(await isOwnerUser(actor.id))) redirect(url(backTo, { error: 'Only an owner can change an owner account.' }));
+}
+async function guardRoleKey(actor, roleKey, backTo) {
+  const actorSuper = await isSuperUser(actor.id);
+  if (roleKey === 'super_admin' && !actorSuper) redirect(url(backTo, { error: 'Only a Super Admin can give or remove the Super Admin role.' }));
+  if (['owner', 'admin'].includes(roleKey) && !actorSuper && !(await isOwnerUser(actor.id))) redirect(url(backTo, { error: 'Only an owner can give or remove the Owner and Admin roles.' }));
+}
+
+export async function inviteUser(formData) {
+  const actor = await guard('user.manage');
+  const email = str(formData, 'email').toLowerCase();
+  const name = str(formData, 'full_name');
+  const roleKey = str(formData, 'role');
+  const eventId = str(formData, 'event_id');
+  if (!isEmail(email) || !name) redirect(usersBack(formData, { error: 'Please enter a name and a valid email.' }));
+  const role = await db.one('select id, key, name, scope from roles where key = $1', [roleKey]);
+  if (!role) redirect(usersBack(formData, { error: 'Please choose a role.' }));
+  await guardRoleKey(actor, role.key, '/admin/users');
+  let evId = null;
+  if (role.scope === 'event') {
+    if (!isUuid(eventId)) redirect(usersBack(formData, { error: `The ${role.name} role is for one event. Please choose the event.` }));
+    evId = eventId;
+  }
+  const chosen = formData.get('password') ? String(formData.get('password')) : '';
+  if (chosen && chosen.length < 8) redirect(usersBack(formData, { error: 'The password must be at least 8 characters.' }));
+  const org = await getOrg();
+  let user = await db.one('select id, email, full_name from users where lower(email) = $1', [email]);
+  const isNew = !user;
+  if (!user) {
+    user = await db.one(
+      `insert into users (email, password_hash, full_name, status, source, must_change_password)
+       values ($1,$2,$3,'active','admin_created',true) returning id, email, full_name`,
+      [email, await hashPassword(randomPassword()), name]
+    );
+  }
+  await db.query(
+    `insert into memberships (user_id, role_id, org_id, event_id, granted_by) values ($1,$2,$3,$4,$5) on conflict do nothing`,
+    [user.id, role.id, org.id, evId, actor.id]
+  );
+  if (isNew && chosen) {
+    await setChosenPassword(user.id, chosen);
+    await sendTemplate('user_invite_set', user.email, { name: user.full_name || user.email, email: user.email, role: role.name, login_url: `${appUrl()}/login` });
+  } else if (isNew) await issueTemporaryLogin(user, 'user_invite', { role: role.name });
+  await audit(db, actor.id, 'user.invited', 'user', user.id, { role: role.key, event_id: evId });
+  redirect(usersBack(formData, { notice: isNew ? `${email} now has the ${role.name} role. ${chosen ? 'The password you set is active.' : 'A temporary login was emailed.'}` : `${email} now also has the ${role.name} role.` }));
+}
+
+export async function updateUser(formData) {
+  const actor = await guard('user.manage');
+  const id = str(formData, 'id');
+  const email = str(formData, 'email').toLowerCase();
+  const name = str(formData, 'full_name');
+  const back_ = (p) => url(`/admin/users/${id}`, p);
+  if (!isUuid(id)) redirect('/admin/users');
+  await guardTarget(actor, id, `/admin/users/${id}`);
+  if (!name || !isEmail(email)) redirect(back_({ error: 'Please enter a name and a valid email.' }));
+  const clash = await db.one('select 1 as x from users where lower(email) = $1 and id <> $2', [email, id]);
+  if (clash) redirect(back_({ error: 'Another account already uses that email.' }));
+  await db.query(`update users set full_name=$2, email=$3, phone=$4, company=$5, job_title=$6, updated_at=now() where id=$1`, [
+    id, name, email, str(formData, 'phone'), str(formData, 'company'), str(formData, 'job_title'),
+  ]);
+  await audit(db, actor.id, 'user.updated', 'user', id);
+  redirect(back_({ notice: 'User saved.' }));
+}
+
+export async function addMembership(formData) {
+  const actor = await guard('user.manage');
+  const userId = str(formData, 'user_id');
+  const roleKey = str(formData, 'role');
+  const eventId = str(formData, 'event_id');
+  const back_ = (p) => url(`/admin/users/${userId}`, p);
+  if (!isUuid(userId)) redirect('/admin/users');
+  const role = await db.one('select id, key, name, scope from roles where key = $1', [roleKey]);
+  if (!role) redirect(back_({ error: 'Please choose a role.' }));
+  await guardTarget(actor, userId, `/admin/users/${userId}`);
+  await guardRoleKey(actor, role.key, `/admin/users/${userId}`);
+  let evId = null;
+  if (role.scope === 'event') {
+    if (!isUuid(eventId)) redirect(back_({ error: `The ${role.name} role is for one event. Please choose the event.` }));
+    evId = eventId;
+  }
+  const org = await getOrg();
+  await db.query(`insert into memberships (user_id, role_id, org_id, event_id, granted_by) values ($1,$2,$3,$4,$5) on conflict do nothing`, [userId, role.id, org.id, evId, actor.id]);
+  await audit(db, actor.id, 'membership.added', 'user', userId, { role: role.key, event_id: evId });
+  redirect(back_({ notice: `${role.name} role added.` }));
+}
+
+export async function removeMembership(formData) {
+  const actor = await guard('user.manage');
+  const id = str(formData, 'id');
+  if (!isUuid(id)) redirect('/admin/users');
+  const m = await db.one(`select m.id, m.user_id, r.key from memberships m join roles r on r.id = m.role_id where m.id = $1`, [id]);
+  const target = m ? url(`/admin/users/${m.user_id}`, {}) : '/admin/users';
+  if (m) {
+    await guardTarget(actor, m.user_id, `/admin/users/${m.user_id}`);
+    await guardRoleKey(actor, m.key, `/admin/users/${m.user_id}`);
+    if (m.key === 'super_admin') {
+      const supers = await db.one(`select count(*)::int as n from memberships mm join roles rr on rr.id = mm.role_id where rr.key = 'super_admin'`);
+      if (supers.n <= 1) redirect(url(target, { error: 'You cannot remove the last Super Admin.' }));
+    }
+    if (m.key === 'owner') {
+      const owners = await db.one(`select count(*)::int as n from memberships mm join roles rr on rr.id = mm.role_id where rr.key = 'owner'`);
+      if (owners.n <= 1) redirect(url(target, { error: 'You cannot remove the last owner.' }));
+    }
+    await db.query('delete from memberships where id = $1', [id]);
+    await audit(db, actor.id, 'membership.removed', 'user', m.user_id, { role: m.key });
+  }
+  redirect(url(target, { notice: 'Role removed.' }));
+}
+
+export async function setUserStatus(formData) {
+  const actor = await guard('user.manage');
+  const id = str(formData, 'id');
+  const status = str(formData, 'status');
+  if (!isUuid(id) || !['active', 'disabled'].includes(status)) redirect('/admin/users');
+  if (id === actor.id) redirect(url(`/admin/users/${id}`, { error: 'You cannot disable your own account.' }));
+  await guardTarget(actor, id, `/admin/users/${id}`);
+  await db.query('update users set status = $2, updated_at = now() where id = $1', [id, status]);
+  await audit(db, actor.id, `user.${status === 'disabled' ? 'disabled' : 'enabled'}`, 'user', id);
+  redirect(url(`/admin/users/${id}`, { notice: status === 'disabled' ? 'User disabled. They can no longer log in.' : 'User enabled.' }));
+}
+
+export async function setUserPassword(formData) {
+  const actor = await guard('user.manage');
+  const id = str(formData, 'id');
+  const pw = formData.get('password') ? String(formData.get('password')) : '';
+  if (!isUuid(id)) redirect('/admin/users');
+  if (pw.length < 8) redirect(url(`/admin/users/${id}`, { error: 'The password must be at least 8 characters.' }));
+  if (pw !== String(formData.get('confirm') || '')) redirect(url(`/admin/users/${id}`, { error: 'The two passwords do not match.' }));
+  await guardTarget(actor, id, `/admin/users/${id}`);
+  const u = await db.one('select id, email from users where id = $1', [id]);
+  if (!u) redirect('/admin/users');
+  await setChosenPassword(u.id, pw);
+  await audit(db, actor.id, 'user.password_set', 'user', u.id, { by: 'admin' });
+  redirect(url(`/admin/users/${id}`, { notice: `Password set for ${u.email}. They can log in with it now.` }));
+}
+
+export async function resendUserLogin(formData) {
+  const actor = await guard('user.manage');
+  const id = str(formData, 'id');
+  if (!isUuid(id)) redirect('/admin/users');
+  await guardTarget(actor, id, `/admin/users/${id}`);
+  const u = await db.one(`select id, email, full_name from users where id = $1 and status <> 'disabled'`, [id]);
+  if (!u) redirect(url(`/admin/users/${id}`, { error: 'That account is disabled or missing.' }));
+  await issueTemporaryLogin(u, 'login_reset');
+  await audit(db, actor.id, 'user.login_resent', 'user', u.id, { by: 'admin' });
+  redirect(url(`/admin/users/${id}`, { notice: `A new temporary login was emailed to ${u.email}.` }));
+}
+
+/* ---------- Role permissions ---------- */
+
+export async function saveRolePermissions(formData) {
+  const actor = await guard('role.manage');
+  const roles = (await db.rows('select id, key from roles')).filter((r) => !LOCKED_ROLES.includes(r.key));
+  const valid = new Set(PERMISSIONS.map((p) => p.key));
+  await db.tx(async (t) => {
+    for (const r of roles) {
+      // The Super Admin permission can never be handed to another role from this screen.
+      const wanted = [...valid].filter((p) => !SUPER_ONLY.includes(p) && formData.get(`p__${r.key}__${p}`) === 'on');
+      await t.query('delete from role_permissions where role_id = $1', [r.id]);
+      for (const p of wanted) await t.query('insert into role_permissions (role_id, permission) values ($1,$2)', [r.id, p]);
+    }
+    await audit(t, actor.id, 'roles.permissions_saved', 'role', 'all');
+  });
+  redirect(url('/admin/roles', { notice: 'Permissions saved. They apply the next time each person opens a page.' }));
+}
+
+export async function createRole(formData) {
+  const actor = await guard('role.manage');
+  const name = str(formData, 'name');
+  const scope = str(formData, 'scope');
+  const key = slugify(name).replace(/-/g, '_');
+  if (!name || !key || !['organisation', 'event'].includes(scope)) redirect(url('/admin/roles', { error: 'Please enter a role name and choose where it applies.' }));
+  const exists = await db.one('select 1 as x from roles where key = $1', [key]);
+  if (exists) redirect(url('/admin/roles', { error: 'A role with that name already exists.' }));
+  await db.query('insert into roles (key, name, scope, description) values ($1,$2,$3,$4)', [key, name, scope, str(formData, 'description')]);
+  await audit(db, actor.id, 'role.created', 'role', key);
+  redirect(url('/admin/roles', { notice: `${name} created with no permissions. Tick what it can do, then save.` }));
+}
+
+export async function deleteRole(formData) {
+  const actor = await guard('role.manage');
+  const key = str(formData, 'key');
+  if (SYSTEM_ROLES.includes(key)) redirect(url('/admin/roles', { error: 'The built-in roles cannot be deleted.' }));
+  const role = await db.one('select id, name from roles where key = $1', [key]);
+  if (!role) redirect('/admin/roles');
+  const used = await db.one('select count(*)::int as n from memberships where role_id = $1', [role.id]);
+  if (used.n > 0) redirect(url('/admin/roles', { error: `${role.name} is still assigned to ${used.n} ${used.n === 1 ? 'person' : 'people'}. Remove it from them first.` }));
+  await db.query('delete from roles where id = $1', [role.id]);
+  await audit(db, actor.id, 'role.deleted', 'role', key);
+  redirect(url('/admin/roles', { notice: `${role.name} deleted.` }));
+}
+
+/* ---------- Plan: stages and tasks (plan.manage) ---------- */
+
+async function planEvent(formData) {
+  const e = await eventById(str(formData, 'event_id'));
+  await guard('plan.manage', e.id);
+  return e;
+}
+const planBack = (e, p = {}) => url(`/admin/events/${e.slug}/plan`, p);
+const dateOrNull = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
+
+export async function startStandardPlan(formData) {
+  const e = await planEvent(formData);
+  const made = await seedStandardPlan(db, e.id);
+  redirect(planBack(e, made ? { notice: 'Standard plan added. Edit anything you like.' } : { error: 'This event already has a plan.' }));
+}
+
+export async function addStage(formData) {
+  const e = await planEvent(formData);
+  const name = str(formData, 'name');
+  if (!name) redirect(planBack(e, { error: 'Please name the stage.' }));
+  await db.query(
+    `insert into event_stages (event_id, name, description, due_on, position)
+     values ($1,$2,$3,$4::date,(select coalesce(max(position),0)+1 from event_stages where event_id=$1))`,
+    [e.id, name, str(formData, 'description'), dateOrNull(str(formData, 'due_on'))]
+  );
+  redirect(planBack(e, { notice: 'Stage added.' }));
+}
+
+export async function updateStage(formData) {
+  const e = await planEvent(formData);
+  const id = str(formData, 'id');
+  const name = str(formData, 'name');
+  if (!isUuid(id) || !name) redirect(planBack(e, { error: 'A stage needs a name.' }));
+  await db.query(
+    `update event_stages set name=$3, description=$4, due_on=$5::date, position=$6 where id=$1 and event_id=$2`,
+    [id, e.id, name, str(formData, 'description'), dateOrNull(str(formData, 'due_on')), optNum(str(formData, 'position')) ?? 0]
+  );
+  redirect(planBack(e, { notice: 'Stage saved.' }));
+}
+
+export async function deleteStage(formData) {
+  const e = await planEvent(formData);
+  if (isUuid(str(formData, 'id'))) await db.query('delete from event_stages where id=$1 and event_id=$2', [str(formData, 'id'), e.id]);
+  redirect(planBack(e, { notice: 'Stage removed with its tasks.' }));
+}
+
+export async function addTask(formData) {
+  const e = await planEvent(formData);
+  const stageId = str(formData, 'stage_id');
+  const title = str(formData, 'title');
+  if (!title) redirect(planBack(e, { error: 'Please enter a task.' }));
+  const stage = isUuid(stageId) ? await db.one('select id from event_stages where id=$1 and event_id=$2', [stageId, e.id]) : null;
+  if (!stage) redirect(planBack(e, { error: 'Choose a stage for the task.' }));
+  const who = str(formData, 'assignee_id');
+  await db.query(
+    `insert into event_tasks (stage_id, event_id, title, assignee_id, due_on, position)
+     values ($1,$2,$3,$4,$5::date,(select coalesce(max(position),0)+1 from event_tasks where stage_id=$1))`,
+    [stage.id, e.id, title, isUuid(who) ? who : null, dateOrNull(str(formData, 'due_on'))]
+  );
+  redirect(planBack(e, { notice: 'Task added.' }));
+}
+
+export async function updateTask(formData) {
+  const e = await planEvent(formData);
+  const id = str(formData, 'id');
+  const title = str(formData, 'title');
+  if (!isUuid(id) || !title) redirect(planBack(e, { error: 'A task needs a title.' }));
+  const who = str(formData, 'assignee_id');
+  await db.query(
+    `update event_tasks set title=$3, assignee_id=$4, due_on=$5::date where id=$1 and event_id=$2`,
+    [id, e.id, title, isUuid(who) ? who : null, dateOrNull(str(formData, 'due_on'))]
+  );
+  redirect(planBack(e, { notice: 'Task saved.' }));
+}
+
+export async function toggleTask(formData) {
+  const e = await planEvent(formData);
+  const id = str(formData, 'id');
+  if (isUuid(id)) await db.query(`update event_tasks set done = not done, done_at = case when done then null else now() end where id=$1 and event_id=$2`, [id, e.id]);
+  redirect(planBack(e));
+}
+
+export async function deleteTask(formData) {
+  const e = await planEvent(formData);
+  if (isUuid(str(formData, 'id'))) await db.query('delete from event_tasks where id=$1 and event_id=$2', [str(formData, 'id'), e.id]);
+  redirect(planBack(e, { notice: 'Task removed.' }));
+}

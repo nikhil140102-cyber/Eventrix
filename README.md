@@ -1,0 +1,136 @@
+# Eventrix
+
+Eventrix is the event management app Avacast uses: registration, attendee portal, event-day check-in and a role-based admin dashboard (Indigo theme, shadows and light animations). Next.js 16 (App Router), JavaScript, Postgres.
+Built to run entirely on localhost first, then move to a subdomain (for example events.avacast.co).
+
+## Run it
+
+Needs Node 20 or newer. No Docker and no database install.
+
+```bash
+npm install
+npm run dev
+```
+
+Open http://localhost:3000. On first start the app creates its own local Postgres in `./data` (PGlite), applies the migrations and loads demo data.
+`npm run reset` deletes `./data` so you start fresh.
+
+### Demo logins (password for all: `Avacast@123`)
+
+| Email | Role | Lands on |
+| --- | --- | --- |
+| superadmin@avacast.test | Super Admin (everything, plus the Platform page; the only role that can add or change Super Admins) | /admin |
+| owner@avacast.test | Owner (everything except Platform; roles matrix and audit log) | /admin |
+| admin@avacast.test | Admin (plans and runs events, manages users and passwords, emails) | /admin |
+| staff@avacast.test | Staff for the Demo Summit only (dashboard, registrations, guests, check-in, poll controls) | /staff |
+| photographer@avacast.test | Photographer (placeholder page for now) | /photographer |
+| client@avacast.test | Client / partner for the Demo Summit (read-only view of their event) | /client |
+| attendee@avacast.test | Attendee (portal, vote, feedback) | /portal |
+
+### Try the registration flow
+
+1. Open http://localhost:3000/e/demo-summit-2027 and register with any email. You choose your own password on the form (minimum 8 characters). No password is emailed.
+2. Log in at /login with that email and password.
+3. Open the event, vote in the live poll, send feedback.
+4. In a second browser, log in as staff@ or admin@ and open the poll controls. Results update every 3 seconds.
+
+### Passwords
+
+- Attendees choose their password when they register.
+- Owners and Admins can set anyone's password (except an owner's, for Admins) from Users, open the person, Set password. No email is sent and the person is not forced to change it.
+- Adding a team member or a registration in the admin has an optional Password box. Leave it empty to email a temporary password instead (valid 48 hours, forced change on first login).
+- Someone who already has an account keeps their existing password when they register for another event.
+- Emails (including "Forgot password") are saved at http://localhost:3000/dev/mailbox on localhost.
+
+### Import from Excel / CSV, and bulk email
+
+Until the avacast.co WordPress form is connected, bring registrations in from a spreadsheet:
+
+1. Open an event, Registrations tab, Import from Excel or CSV. Download the sample sheet (columns: Full name, Email, Phone, Company, Job title, Status, Password). Header names are matched loosely, so exports with "Mobile", "Organisation", "Designation" or separate First name / Last name also work. Only Email is required. Extra columns are ignored and listed in the report.
+2. Upload the .xlsx or .csv (up to 1000 rows, 5 MB). Choose the status for people who have none in the sheet, and either "Email each new person a temporary login now" or "Do not email yet".
+3. The report shows who was registered, who already existed, and each skipped row with the reason (no email, bad email, repeated in the file, unknown status, password shorter than 8).
+4. A Password column sets that person's own password and nothing is emailed for them.
+5. The Guests tab has the same import (Name, Company, Email, Status).
+
+The Email tab (needs the `email.send` permission, given to Owner and Admin) sends one message to a group (all, confirmed, pending, waitlisted, not checked in, checked in, guest list) plus any extra addresses you paste. Five samples are provided: invitation, login credentials, reminder, event day, thank you. Merge fields: `{{name}} {{email}} {{company}} {{event}} {{date}} {{venue}} {{status}} {{password}} {{expires}} {{login_url}} {{register_url}} {{forgot_url}}`.
+
+- If the subject or message contains `{{password}}`, each person gets their own new temporary password at send time (valid 48 hours, change forced on first login). Team accounts are never touched. Tick "only people who have not logged in yet" to leave everyone else alone. People without an account (extras, guests) are skipped for login emails.
+- "Send a test to me" mails only you, tagged [TEST], with a sample password, and does not change your own password.
+- One send is limited to 500 recipients. On localhost every email is saved at /dev/mailbox (latest 50) and /admin/emails.
+
+## What is in this build
+
+**Look.** "Paper and ink": a warm paper background, ink text, one indigo accent and a coral spark. Flat cards, a serif for headings, almost no motion. Colours are CSS variables at the top of `app/globals.css`.
+
+**Event plan.** Creating an event gives it a standard plan: four stages (Plan, Promote, Run, Wrap up) with a checklist in each. On the event's Plan tab, rename, reorder, add or remove stages and tasks, assign a task to a team member, set due dates and tick tasks off. The overview shows plan progress for every event.
+
+**Admins manage people.** Admin can edit users, set or reset passwords, activate or deactivate accounts and give the Staff, Photographer or custom roles. Admin cannot change an owner account or give the Owner or Admin role. Only the Owner opens Roles & access and the audit log.
+
+**Dashboard shell.** A sidebar that changes with the signed-in role (Owner/Admin see Overview, Events, Users, Emails; Owner also Roles and Audit; Staff see their event's check-in desk; attendees see their portal). Cards lift on hover, bars grow in, and the live poll badge pulses. Animations switch off for people who prefer reduced motion.
+
+**Everything is editable in place.** Open an event and use the tabs:
+
+- Details: title, dates, venue, capacity, status, guest-list visibility. A draft event with no registrations can be deleted.
+- Registrations: add people (a login is emailed) or import a sheet, edit name/company/phone/status inline, check in, remove.
+- Guests, Agenda, Contacts: add, edit and remove rows inline.
+- Polls: edit the question, add/rename/remove options (options with votes cannot be removed), open and close.
+- Feedback: edit the form, add/edit/remove questions (answered questions are protected).
+
+**Users and roles.** Edit a person's profile, add or remove roles (org-wide or for one event), disable/enable, resend login. The Roles page is a permissions matrix: tick what each role can do, create your own roles (for example Volunteer), delete a custom role once nobody has it. The Owner column is locked, and built-in roles cannot be deleted.
+
+**Event day.** Staff (and anyone with the check-in permission) can check people in and undo it. Waitlisted people cannot be checked in. Photographers and attendees are refused even if they replay the request.
+
+Also: registration with a temporary password and forced change, attendee portal (agenda, contacts, guest list, one vote per poll, feedback), CSV export, email templates and sent log, audit log, and database views `v_attendee_portal`, `v_guest_list`, `v_poll_results`, `v_event_dashboard`, `v_registrations_daily`, `v_feedback_summary`.
+
+## People database
+
+Admin, Owner and Super Admin get a **Database** item in the sidebar: one row per email address, built from every registration and every guest list across all events (cancelled and rejected registrations and guests without an email are left out). Filter by event, registered / guest list, attended or never attended, and contact status; search by name, email or company. **Download CSV** gives exactly what the filter shows. **Do not contact** marks a person across every event; they are hidden by default and left out of the CSV. Permissions: `database.view` and `database.export` (tick them for other roles on the Roles page). Guests now also carry a phone number; the guest import sheet is Name, Email, Phone, Company, Status.
+
+## Event platform (update 3)
+
+**Two kinds of event.** Evening events and MICE / off-site events with managed travel. The kind only chooses which modules start switched on; every module can be switched per event on the Setup tab.
+
+**Super Admin.** A level above Owner. Only a Super Admin opens the Platform page (organisation name, ID-document retention, public-registration and landing-sync switches, system status, expired-document purge) and only a Super Admin can add, edit, disable or reset another Super Admin. Nobody can remove or disable the last Super Admin. Owners and Admins cannot give or take the Super Admin role, and the permissions matrix cannot lock the Super Admin out. Set the first one with `INITIAL_SUPER_ADMIN_EMAIL`.
+
+**Per event:** Setup (kind, switches, landing-page links, "Others" items, approval, review link, sync key), Itinerary (for everyone, a group or one guest, with a "what is next" card for guests), Travel (flights and hotel per guest), ID documents (guest uploads with consent, encrypted, reviewed by staff, deleted automatically), guest groups with support contacts (WhatsApp and an escalation contact), registration approval (Accept / Reject, acceptance email with a calendar invite), and a Client / partner login with a read-only view.
+
+**ID documents.** Aadhaar and PAN are sensitive personal data. Files are encrypted in the database, only served through a permission check, deleted after the retention period, and the guest must tick a consent box. Check your legal and privacy position before using this with real guests, or switch the module off for the event.
+
+**Landing-page sync.** `POST /api/events/<slug>/register` with `Authorization: Bearer <event sync key>` and JSON `{ "email", "full_name", "company", "phone" }` creates the registration and sends the login or pending email.
+
+Not built yet: a social wall page and photo upload (the photographer page is a placeholder), delay notifications, OTP login, PWA, selfie search, referral links, credit monitor.
+
+## Settings (`.env.local`, see `.env.example`)
+
+| Variable | Purpose |
+| --- | --- |
+| `AUTH_SECRET` | Signs login cookies. Required in production. |
+| `APP_URL` | Used for links in emails. |
+| `DATABASE_URL` | Use a hosted Postgres instead of the local one. |
+| `SMTP_URL` | Send real email. Without it, emails only appear in /dev/mailbox. |
+| `COOKIE_DOMAIN` | `.avacast.co` shares the login between the site and the subdomain. |
+| `INITIAL_SUPER_ADMIN_EMAIL` | Creates the first Super Admin (a temporary password is emailed). |
+| `DOCUMENTS_KEY` | Encrypts uploaded ID documents. Defaults to a key derived from `AUTH_SECRET`. |
+| `INITIAL_OWNER_EMAIL` | Production: creates the first owner (a temporary password is emailed). |
+
+## Moving to production
+
+1. Create a hosted Postgres and set `DATABASE_URL` (migrations run automatically on start). This path is not tested yet. Try it on a scratch database first.
+2. Set `AUTH_SECRET`, `APP_URL`, `SMTP_URL`, `INITIAL_OWNER_EMAIL`. Demo data is not loaded in production.
+3. `npm run build` then `npm start`, behind HTTPS on your subdomain. `/dev/mailbox` is switched off in production.
+
+## Known limits
+
+- Login attempt limiting is kept in memory: fine for one server, needs a shared store if you run several.
+- Poll results refresh by polling every 3 seconds. Swap for server-sent events or a realtime service if you need instant updates.
+- Event times are entered and shown in IST.
+
+## Where things are
+
+- `lib/migrations.js` database schema and views (001 foundation, 002 dashboard, 003 plan, 004 import runs and email.send, 005 event platform, 006 people database). Add new entries at the end, never edit shipped ones.
+- `lib/catalog.js` the list of permissions and built-in roles. New permission = add it here, then tick it in the Roles page.
+- `components/Dash.js`, `app/globals.css` the dashboard shell and Indigo theme (colours are CSS variables at the top of the file).
+- `lib/spreadsheet.js` reads .xlsx/.csv and builds the sample sheets. `app/actions/imports.js` and `app/actions/bulkmail.js` do the import and the bulk send.
+- `lib/seed.js` roles, permissions, email templates, demo data.
+- `lib/permissions.js`, `lib/guard.js` permission checks.
+- `app/actions/*.js` server actions (every export is callable from the browser, so each one checks permissions).

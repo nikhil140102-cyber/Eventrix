@@ -1,0 +1,54 @@
+import EventFrame, { Hid, loadAdminEvent } from '@/components/EventFrame.js';
+import { Progress, Stat } from '@/components/ui.js';
+import { deleteEvent, updateEvent } from '@/app/actions/admin.js';
+import { db } from '@/lib/db.js';
+import { toInput } from '@/lib/format.js';
+
+export const dynamic = 'force-dynamic';
+
+export default async function EventDetails({ params, searchParams }) {
+  const { slug } = await params;
+  const sp = await searchParams;
+  const { event: e } = await loadAdminEvent(slug);
+  const s = await db.one('select * from v_event_dashboard where event_id = $1', [e.id]);
+  const awaiting = (await db.one(`select count(*)::int as n from registrations where event_id = $1 and status = 'pending'`, [e.id])).n;
+  return (
+    <EventFrame event={e} sp={sp}>
+      <div className="grid stats">
+        <Stat value={s.registrations} label="Registered" note={e.capacity ? `of ${e.capacity} places` : null} />
+        <Stat value={s.confirmed} label="Confirmed" />
+        <Stat value={s.attended} label="Checked in" />
+        <Stat value={s.waitlisted} label="Waitlisted" tone={s.waitlisted ? 'amber' : undefined} note={s.waitlisted ? 'Needs a decision' : null} />
+        {e.approval_required ? <Stat value={awaiting} label="Awaiting approval" tone={awaiting ? 'amber' : undefined} note={awaiting ? 'Accept or reject' : null} /> : null}
+        <Stat value={s.votes} label="Poll votes" note={s.open_polls ? `${s.open_polls} live` : null} />
+        <Stat value={s.feedback_responses} label="Feedback replies" />
+      </div>
+      {e.capacity ? <div className="card"><div className="row between"><b>Capacity</b><span className="muted small">{s.registrations} of {e.capacity}</span></div><div style={{ marginTop: 10 }}><Progress value={s.registrations} max={e.capacity} /></div></div> : null}
+
+      <form action={updateEvent} className="card">
+        <h2>Event details</h2>
+        <p className="muted small">Change anything here and press Save. Times are in IST.</p>
+        <Hid eventId={e.id} />
+        <label htmlFor="title">Title</label><input id="title" name="title" defaultValue={e.title} required />
+        <div className="form-grid">
+          <div><label htmlFor="starts_at">Starts</label><input id="starts_at" name="starts_at" type="datetime-local" defaultValue={toInput(e.starts_at)} /></div>
+          <div><label htmlFor="ends_at">Ends</label><input id="ends_at" name="ends_at" type="datetime-local" defaultValue={toInput(e.ends_at)} /></div>
+          <div><label htmlFor="status">Status</label>
+            <select id="status" name="status" defaultValue={e.status}><option value="draft">Draft (hidden)</option><option value="open">Open for registration</option><option value="closed">Closed</option><option value="archived">Archived</option></select></div>
+          <div><label htmlFor="vis">Guest list shown to attendees</label>
+            <select id="vis" name="guest_list_visibility" defaultValue={e.guest_list_visibility}><option value="hidden">Hidden</option><option value="names">Names only</option><option value="names_company">Names and companies</option></select></div>
+          <div><label htmlFor="capacity">Capacity (places)</label><input id="capacity" name="capacity" type="number" min="0" defaultValue={e.capacity ?? ''} placeholder="No limit" /></div>
+          <div><label htmlFor="venue">Venue</label><input id="venue" name="venue" defaultValue={e.venue} /></div>
+        </div>
+        <label htmlFor="description">Description</label><textarea id="description" name="description" defaultValue={e.description} />
+        <button>Save event</button>
+      </form>
+
+      <div className="card">
+        <h2>Delete this event</h2>
+        <p className="muted small">Only a draft event with no registrations can be deleted. For anything else, set the status to Archived.</p>
+        <form action={deleteEvent}><Hid eventId={e.id} /><button className="danger small" style={{ marginTop: 0 }}>Delete event</button></form>
+      </div>
+    </EventFrame>
+  );
+}
