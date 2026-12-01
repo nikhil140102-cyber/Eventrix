@@ -293,3 +293,13 @@ button.ib { width: 32px; height: 32px; padding: 0; display: inline-grid; place-i
 .fcard:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 .form-actions { position: sticky; bottom: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin: 22px -20px -20px; padding: 14px 20px; background: rgba(255,255,255,.96); border-top: 1px solid var(--line); border-radius: 0 0 var(--r) var(--r); backdrop-filter: blur(4px); }
 .form-actions button { margin: 0; min-width: 140px; }
+
+/* Home page before login: event cards */
+.pubgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 18px; }
+.pcard { display: flex; gap: 16px; padding: 18px; background: #fff; border: 1px solid var(--line); border-radius: 16px; color: inherit; text-decoration: none; transition: transform .12s, box-shadow .12s, border-color .12s; }
+.pcard:hover { transform: translateY(-2px); border-color: var(--accent); box-shadow: 0 8px 24px rgba(30, 20, 80, .1); }
+.pdate { flex: 0 0 62px; height: 70px; border-radius: 12px; background: var(--accent2); color: var(--accent-d); display: grid; place-content: center; text-align: center; line-height: 1.1; }
+.pdate b { font-size: 1.6rem; } .pdate i { font-style: normal; text-transform: uppercase; font-size: .72rem; letter-spacing: .08em; font-weight: 700; }
+.pbody { display: grid; gap: 6px; min-width: 0; align-content: start; } .pbody strong { font-size: 1.1rem; font-family: var(--serif, inherit); }
+.pdesc { color: var(--ink); opacity: .8; font-size: .9rem; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.pmeta { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 4px; font-size: .8rem; } .pmeta em { font-style: normal; background: var(--paper2); padding: 2px 9px; border-radius: 99px; color: var(--muted); font-weight: 600; } .pgo { color: var(--accent-d); font-weight: 600; }

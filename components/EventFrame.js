@@ -6,7 +6,7 @@ import { requireUser } from '@/lib/auth.js';
 import { can } from '@/lib/permissions.js';
 import { db } from '@/lib/db.js';
 import { fmt, whereText } from '@/lib/format.js';
-import { eventFeatures } from '@/lib/features.js';
+import { FEATURES, eventFeatures } from '@/lib/features.js';
 
 // [path, label, feature that must be on for the tab to show (or null)]
 const TABS = [
@@ -17,12 +17,12 @@ const TABS = [
   ['registrations', 'Registrations', null],
   ['guests', 'Guests', null],
   ['hosts', 'Hosts', null],
-  ['itinerary', 'Itinerary', null],
+  ['itinerary', 'Itinerary', 'itinerary'],
   ['travel', 'Travel', 'travel'],
   ['documents', 'Documents', 'documents'],
-  ['contacts', 'Contacts', null],
-  ['polls', 'Polls', null],
-  ['feedback', 'Feedback', null],
+  ['contacts', 'Contacts', 'support'],
+  ['polls', 'Polls', 'polls'],
+  ['feedback', 'Feedback', 'feedback'],
   ['email', 'Email', null],
 ];
 
@@ -52,6 +52,12 @@ export async function loadAdminEvent(slug, need) {
 export default async function EventFrame({ event, tab = '', sp = {}, children }) {
   const features = await eventFeatures(event.id);
   const base = `/admin/events/${event.slug}`;
+  // A module that is switched off for this event has no tab; opening its address sends you to Setup to turn it back on.
+  const gate = TABS.find(([k]) => k === tab);
+  if (gate && gate[2] && !features.has(gate[2])) {
+    const f = FEATURES.find((x) => x.key === gate[2]);
+    redirect(`${base}/setup?error=${encodeURIComponent(`${f ? f.label : gate[1]} is switched off for this event. Turn it on below to use the ${gate[1]} tab.`)}`);
+  }
   return (
     <Dash active={`event:${event.slug}`}>
       <PageHead
@@ -63,7 +69,7 @@ export default async function EventFrame({ event, tab = '', sp = {}, children })
         <Link className="btn secondary small" href={`/staff/${event.slug}`}>Event-day view</Link>
       </PageHead>
       <nav className="tabs">
-        {TABS.filter(([, , f]) => !f || features.has(f) || f === tab).map(([key, label]) => (
+        {TABS.filter(([, , f]) => !f || features.has(f)).map(([key, label]) => (
           <Link key={key} href={key ? `${base}/${key}` : base} className={`tab${key === tab ? ' act' : ''}`}>{label}</Link>
         ))}
       </nav>

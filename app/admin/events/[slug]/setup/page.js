@@ -41,7 +41,8 @@ export default async function SetupTab({ params, searchParams }) {
             <i className="fc-sw" aria-hidden="true" />
           </label>
         </div>
-        <h2 style={{ marginTop: 22 }}>Features</h2>
+        <h2 style={{ marginTop: 22 }}>Modules for this event</h2>
+        <p className="muted small" style={{ margin: '0 0 4px' }}>Switch a module off and its tab disappears from this event (and from the guest portal). Your data is kept if you switch it on again. Details, Setup, Plan, Registrations, Guests, Hosts and Email are always there.</p>
         <div className="fgrid">
           {FEATURES.map((f) => (
             <label key={f.key} className="fcard">

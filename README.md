@@ -118,6 +118,8 @@ Eventrix now does what the manager's Excel workbook did by hand.
 - *Plan rows* use symbols: a progress ring for status, a link for "depends on", a person (initials once assigned), a calendar for dates, save and bin icons. Hover shows the full text.
 - *Setup:* features are toggle cards; Save setup sits in a bar at the bottom of the card.
 
+**Update 9.** *Modules per event:* switching a module off in Setup removes its tab for that event (Itinerary, Contacts, Polls, Feedback, Checklist, Travel, Documents), hides it from the guest portal and the event-day view, and sends anyone opening its address to Setup with a note. The data is kept. *Home page:* before login, `/` lists the open events as cards (date, title, place, short description); a card opens the public event page with everything and the registration form. Draft and closed events are not listed. Signed-in people still land on their own home.
+
 ## People database
 
 Admin, Owner and Super Admin get a **Database** item in the sidebar: one row per email address, built from every registration and every guest list across all events (cancelled and rejected registrations and guests without an email are left out). Filter by event, registered / guest list, attended or never attended, and contact status; search by name, email or company. **Download CSV** gives exactly what the filter shows. **Do not contact** marks a person across every event; they are hidden by default and left out of the CSV. Permissions: `database.view` and `database.export` (tick them for other roles on the Roles page). Guests now also carry a phone number; the guest import sheet is Name, Email, Phone, Company, Status.

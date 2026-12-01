@@ -3,6 +3,7 @@ import Link from 'next/link';
 import Dash from '@/components/Dash.js';
 import LiveResults from '@/components/LiveResults.js';
 import { Alert, Badge, PageHead, Progress, Stat } from '@/components/ui.js';
+import { eventFeatures } from '@/lib/features.js';
 import { setPollStatus } from '@/app/actions/polls.js';
 import { toggleCheckIn } from '@/app/actions/staff.js';
 import { requireUser } from '@/lib/auth.js';
@@ -35,7 +36,8 @@ export default async function StaffEvent({ params, searchParams }) {
       )
     : [];
   const guests = canGuests ? await db.rows('select * from guests where event_id = $1 order by full_name', [event.id]) : [];
-  const polls = canPolls ? await db.rows('select * from polls where event_id = $1 order by created_at', [event.id]) : [];
+  const showPolls = canPolls && (await eventFeatures(event.id)).has('polls');
+  const polls = showPolls ? await db.rows('select * from polls where event_id = $1 order by created_at', [event.id]) : [];
   for (const p of polls) p.options = await db.rows('select option_id as id, label, votes from v_poll_results where poll_id = $1 order by position', [p.id]);
   const contacts = await db.rows('select * from event_contacts where event_id = $1 order by position', [event.id]);
   const here = `/staff/${event.slug}`;
@@ -78,7 +80,7 @@ export default async function StaffEvent({ params, searchParams }) {
         ) : <div />}
 
         <div>
-          {canPolls ? (
+          {showPolls ? (
             <div className="card">
               <h2>Live polls</h2>
               {polls.length === 0 ? <p className="muted">No polls for this event.</p> : null}
