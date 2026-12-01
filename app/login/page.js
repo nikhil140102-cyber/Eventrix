@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import AuthShell from '@/components/AuthShell.js';
 import { Alert } from '@/components/ui.js';
+import PasswordField from '@/components/PasswordField.js';
 import { login } from '@/app/actions/auth.js';
 import { getCurrentUser, homePathFor, safeNext } from '@/lib/auth.js';
 import { redirect } from 'next/navigation';
@@ -19,7 +20,7 @@ export default async function LoginPage({ searchParams }) {
         <Alert error={sp.error} notice={sp.notice} />
         <input type="hidden" name="next" value={safeNext(sp.next)} />
         <label htmlFor="email">Email</label><input id="email" name="email" type="email" required autoComplete="username" autoFocus />
-        <label htmlFor="password">Password</label><input id="password" name="password" type="password" required autoComplete="current-password" />
+        <label htmlFor="password">Password</label><PasswordField id="password" name="password" autoComplete="current-password" />
         <button>Log in</button>
         <p className="alt small"><Link href="/forgot-password">Forgot your password?</Link></p>
       </form>

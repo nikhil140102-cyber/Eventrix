@@ -1,31 +1,23 @@
-import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import Shell from '@/components/Shell.js';
-import { Badge } from '@/components/ui.js';
-import { db } from '@/lib/db.js';
-import { fmt } from '@/lib/format.js';
+import { getCurrentUser, homePathFor } from '@/lib/auth.js';
 
 export const dynamic = 'force-dynamic';
 
+// The first page is the login page. Signed-in people go straight to their own home.
+// Public event pages (/e/<slug>) stay open so registration links keep working.
 export default async function Home() {
-  const events = await db.rows(`select slug, title, description, venue, starts_at, timezone, status from events where status = 'open' order by starts_at nulls last`);
+  const user = await getCurrentUser();
+  if (!user) redirect('/login');
+  if (user.must_change_password) redirect('/change-password');
+  const path = await homePathFor(user.id);
+  if (path !== '/') redirect(path);
   return (
     <Shell>
-      <div className="hero">
-        <h1>Upcoming events</h1>
-        <p className="muted">Register to get your login by email, then use the portal for the agenda, guest list, polls and feedback.</p>
+      <div className="card narrow">
+        <h1>No access yet</h1>
+        <p className="muted">You are signed in, but your account has no events or tools assigned. Ask an organiser to add you.</p>
       </div>
-      {events.length === 0 ? <p className="card muted">No events are open for registration right now.</p> : null}
-      {events.map((e) => (
-        <div key={e.slug} className="card">
-          <div className="row" style={{ justifyContent: 'space-between' }}>
-            <h2 style={{ margin: 0 }}>{e.title}</h2>
-            <Badge>{e.status}</Badge>
-          </div>
-          <p className="muted">{fmt(e.starts_at, e.timezone) || 'Date to be announced'} · {e.venue || 'Venue to be announced'}</p>
-          <p>{e.description}</p>
-          <Link className="btn" href={`/e/${e.slug}`}>View and register</Link>
-        </div>
-      ))}
     </Shell>
   );
 }

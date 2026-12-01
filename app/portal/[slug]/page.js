@@ -188,7 +188,7 @@ export default async function PortalEvent({ params, searchParams }) {
 
       {features.has('documents') && confirmed ? (
         <div className="card" id="documents"><h2>ID documents</h2>
-          <p className="muted small">So the hotel can check you in before you arrive, upload a scan or photo of your ID (PDF, JPG or PNG, up to 5 MB). If you would rather not, call the support number below and we will help.</p>
+          <p className="muted small">So the hotel can check you in before you arrive, upload a scan or photo of your ID (PDF, JPG or PNG, up to 4 MB). If you would rather not, call the support number below and we will help.</p>
           {docs.map((d) => (
             <div key={d.id} className="act-row" style={{ alignItems: 'center' }}>
               <div style={{ flex: 1 }}><b>{DOC_LABEL[d.doc_type]}</b> <Badge tone={d.status === 'verified' ? 'green' : d.status === 'rejected' ? 'red' : 'amber'}>{d.status === 'uploaded' ? 'received' : d.status}</Badge>

@@ -18,10 +18,8 @@ export default async function PortalHome() {
   );
   return (
     <Dash active="portal">
-      <PageHead title="My events" sub={`Hello ${user.full_name || user.email}. Your registrations are below.`}>
-        <Link className="btn secondary small" href="/">Browse more events</Link>
-      </PageHead>
-      {events.length === 0 ? <p className="card muted">You are not registered for any events yet. <Link href="/">Browse events</Link>.</p> : null}
+      <PageHead title="My events" sub={`Hello ${user.full_name || user.email}. Your registrations are below.`} />
+      {events.length === 0 ? <p className="card muted">You are not registered for any events yet. Use the registration link you were sent to sign up.</p> : null}
       <div className="grid two">
         {events.map((e) => (
           <Link key={e.registration_id} href={`/portal/${e.slug}`} style={{ color: 'inherit', textDecoration: 'none' }}>

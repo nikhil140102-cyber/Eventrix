@@ -29,7 +29,7 @@ export async function uploadDocument(formData) {
   if (formData.get('consent') !== 'on') redirect(back({ error: 'Please tick the box to agree that we may keep this document for the hotel check-in.' }));
   const file = formData.get('file');
   if (!file || typeof file === 'string' || !file.size) redirect(back({ error: 'Please choose a file to upload.' }));
-  if (file.size > MAX_DOC_BYTES) redirect(back({ error: 'That file is too large. The limit is 5 MB.' }));
+  if (file.size > MAX_DOC_BYTES) redirect(back({ error: 'That file is too large. The limit is 4 MB.' }));
   const buf = Buffer.from(await file.arrayBuffer());
   const kind = sniff(buf);
   if (!kind) redirect(back({ error: 'Please upload a PDF, JPG or PNG file.' }));

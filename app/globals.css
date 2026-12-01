@@ -94,6 +94,12 @@ p { margin: 0 0 .6rem; }
 .auth-card form { margin-top: 18px; }
 .auth-card button { width: 100%; padding: .7rem 1rem; }
 .auth-card .alt { text-align: center; margin-top: 14px; }
+.pw { position: relative; }
+.pw input { padding-right: 2.6rem; }
+.auth-card .pw .pw-eye, .pw .pw-eye { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; margin: 0; padding: 0; display: flex; align-items: center; justify-content: center; background: none; border: 0; border-radius: 8px; color: var(--muted); }
+.auth-card .pw .pw-eye:hover, .pw .pw-eye:hover { background: var(--paper2); color: var(--ink); border: 0; }
+.pw .pw-eye:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
+.auth-card button.skip { margin-top: 10px; }
 .demo { margin-top: 26px; border: 1px dashed var(--line2); border-radius: var(--r); padding: 10px 14px; font-size: .85rem; background: var(--card); }
 .demo summary { cursor: pointer; font-weight: 600; color: var(--muted); }
 .demo table { margin-top: 8px; font-size: .82rem; } .demo td { padding: .2rem .3rem; border: 0; } .demo code { background: var(--paper2); padding: 1px 6px; border-radius: 5px; }

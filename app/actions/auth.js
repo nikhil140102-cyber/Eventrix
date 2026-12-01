@@ -2,7 +2,7 @@
 
 import { redirect } from 'next/navigation';
 import { db } from '@/lib/db.js';
-import { createSession, destroySession, homePathFor, requireUser, safeNext } from '@/lib/auth.js';
+import { createSession, destroySession, homePathFor, requireUser, safeNext, skipPasswordChangeFor } from '@/lib/auth.js';
 import { hashPassword, verifyPassword } from '@/lib/passwords.js';
 import { issueTemporaryLogin } from '@/lib/credentials.js';
 import { clearFailures, recordFailure, tooMany } from '@/lib/ratelimit.js';
@@ -52,19 +52,28 @@ export async function changePassword(formData) {
   const next = String(formData.get('next') ?? '');
   const confirm = String(formData.get('confirm') ?? '');
 
-  const row = await db.one('select password_hash from users where id = $1', [user.id]);
-  if (!(await verifyPassword(current, row.password_hash))) {
+  const row = await db.one('select password_hash, must_change_password from users where id = $1', [user.id]);
+  // Someone who has just signed in with a temporary password does not have to type it again.
+  if (!row.must_change_password && !(await verifyPassword(current, row.password_hash))) {
     redirect(url('/change-password', { error: 'The current password is not correct.' }));
   }
   if (next.length < 8) redirect(url('/change-password', { error: 'The new password must be at least 8 characters.' }));
   if (next !== confirm) redirect(url('/change-password', { error: 'The new passwords do not match.' }));
-  if (next === current) redirect(url('/change-password', { error: 'Choose a password different from the current one.' }));
+  if (await verifyPassword(next, row.password_hash)) redirect(url('/change-password', { error: 'Choose a password different from the current one.' }));
 
   await db.query(
     `update users set password_hash = $2, must_change_password = false, temp_credential_expires_at = null, updated_at = now() where id = $1`,
     [user.id, await hashPassword(next)]
   );
   await audit(db, user.id, 'user.password_changed', 'user', user.id);
+  redirect(await homePathFor(user.id));
+}
+
+// Lets someone who signed in with a temporary password carry on without choosing a new one yet.
+// The next login asks again.
+export async function skipPasswordChange() {
+  const user = await requireUser({ allowPasswordChange: true });
+  await skipPasswordChangeFor(user.id);
   redirect(await homePathFor(user.id));
 }
 

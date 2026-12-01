@@ -113,11 +113,25 @@ Not built yet: a social wall page and photo upload (the photographer page is a p
 | `DOCUMENTS_KEY` | Encrypts uploaded ID documents. Defaults to a key derived from `AUTH_SECRET`. |
 | `INITIAL_OWNER_EMAIL` | Production: creates the first owner (a temporary password is emailed). |
 
-## Moving to production
+## Moving to production (including Vercel)
 
-1. Create a hosted Postgres and set `DATABASE_URL` (migrations run automatically on start). This path is not tested yet. Try it on a scratch database first.
-2. Set `AUTH_SECRET`, `APP_URL`, `SMTP_URL`, `INITIAL_OWNER_EMAIL`. Demo data is not loaded in production.
-3. `npm run build` then `npm start`, behind HTTPS on your subdomain. `/dev/mailbox` is switched off in production.
+The embedded database writes to `./data`, so it only works on a computer or server with a normal disk. **Vercel has no writable disk, so the app needs a hosted Postgres there.** Without `DATABASE_URL` it stops with a clear message instead of crashing on `mkdir './data'`.
+
+1. Create a hosted Postgres (Neon, Supabase or Vercel Postgres) and copy its connection string. On Vercel, prefer the pooled one.
+2. In Vercel, open Project > Settings > Environment Variables and add:
+   - `DATABASE_URL` (the connection string; add `DATABASE_SSL=1` if the host asks for SSL and the string has no `sslmode`)
+   - `AUTH_SECRET` (a long random string, required in production)
+   - `APP_URL` (for example `https://eventrix-gules.vercel.app`)
+   - `INITIAL_SUPER_ADMIN_EMAIL` (your email; the temporary password is emailed if `SMTP_URL` is set, otherwise it is printed once in the Vercel function logs)
+   - Optional: `SMTP_URL`, `MAIL_FROM`, `DOCUMENTS_KEY`, `COOKIE_DOMAIN`. Set `SEED_DEMO=1` only if you want demo events and demo logins.
+3. Redeploy. Migrations run on the first request, and concurrent cold starts are serialised with a database lock.
+4. Elsewhere: `npm run build` then `npm start`, behind HTTPS. `/dev/mailbox` is switched off in production.
+
+**Locked out, or the temporary password has expired?** Temporary passwords last a limited time and are only printed once. In Vercel add `SUPER_ADMIN_NEW_PASSWORD` (10+ characters) next to `INITIAL_SUPER_ADMIN_EMAIL`, redeploy, open the site, then log in with that email and password and choose your own. It applies once per value, so you can delete the variable afterwards.
+
+The first page is the login page. Public event pages (`/e/<slug>`) stay open for registration links.
+
+Vercel limits: a request body can be about 4.5 MB, so uploads and imports are capped at 4 MB. Login attempt limiting is per server copy.
 
 ## Known limits
 

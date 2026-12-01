@@ -10,7 +10,7 @@ import { readSheet } from '@/lib/spreadsheet.js';
 
 // Every export here is callable from the browser, so each one checks its own permission.
 
-const MAX_BYTES = 5 * 1024 * 1024;
+const MAX_BYTES = 4 * 1024 * 1024; // hosts like Vercel refuse request bodies above about 4.5 MB
 const MAX_ROWS = 1000;
 const REG_STATUS = ['pending', 'confirmed', 'waitlisted', 'cancelled', 'attended'];
 const GUEST_STATUS = ['invited', 'confirmed', 'attended'];
@@ -26,7 +26,7 @@ async function loadEvent(formData) {
 async function readUpload(formData, backTo, needEmail) {
   const file = formData.get('file');
   if (!file || typeof file === 'string' || !file.size) redirect(url(backTo, { error: 'Please choose an Excel (.xlsx) or CSV file to import.' }));
-  if (file.size > MAX_BYTES) redirect(url(backTo, { error: 'That file is larger than 5 MB. Split it into smaller files.' }));
+  if (file.size > MAX_BYTES) redirect(url(backTo, { error: 'That file is larger than 4 MB. Split it into smaller files.' }));
   let sheet;
   try {
     sheet = await readSheet(Buffer.from(await file.arrayBuffer()), file.name);
