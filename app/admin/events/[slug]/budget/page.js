@@ -2,6 +2,8 @@ import EventFrame, { Hid, loadAdminEvent } from '@/components/EventFrame.js';
 import Act from '@/components/Act.js';
 import { Stat } from '@/components/ui.js';
 import * as B from '@/app/actions/budget.js';
+import { addQuoteToEvent } from '@/app/actions/quotes.js';
+import Link from 'next/link';
 import { db } from '@/lib/db.js';
 import { can } from '@/lib/permissions.js';
 import { inr, rupees } from '@/lib/money.js';
@@ -18,9 +20,10 @@ export default async function BudgetTab({ params, searchParams }) {
   const sp = await searchParams;
   const { event: e, user } = await loadAdminEvent(slug, 'budget.view');
   const manage = await can(user.id, 'budget.manage', e.id);
-  const [lines, expenses] = await Promise.all([
+  const [lines, expenses, quotes] = await Promise.all([
     db.rows('select * from budget_lines where event_id = $1 order by position, created_at', [e.id]),
     db.rows('select * from budget_expenses where event_id = $1 order by spent_on nulls last, created_at', [e.id]),
+    manage ? db.rows('select id, vendor, category, description, amount, unit from vendor_quotes order by category, vendor limit 300') : [],
   ]);
   const sum = budgetSummary(lines, expenses, e.budget_total);
   const pivot = categoryPivot(lines, expenses);
@@ -89,6 +92,24 @@ export default async function BudgetTab({ params, searchParams }) {
           </form>
         ) : null}
       </div>
+
+      {manage ? (
+        <form action={addQuoteToEvent} className="card">
+          <h2>Add from your quotes</h2>
+          <p className="muted small">Pick a vendor quote from <Link href="/admin/budget">Budget and quotes</Link> and add it to this event&apos;s estimate.</p>
+          <Hid eventId={e.id} tab="budget" />
+          {quotes.length === 0 ? <p className="muted">No quotes yet. Add some in <Link href="/admin/budget">Budget and quotes</Link>.</p> : (
+            <div className="form-grid">
+              <div style={{ gridColumn: 'span 2' }}><label htmlFor="pq">Quote</label>
+                <select id="pq" name="quote_id" required defaultValue=""><option value="" disabled>Choose a quote</option>
+                  {quotes.map((v) => <option key={v.id} value={v.id}>{[v.category, v.vendor, v.description].filter(Boolean).join(' · ')} · ₹{inr(v.amount)}{v.unit ? ` ${v.unit}` : ''}</option>)}
+                </select></div>
+              <div><label htmlFor="pw">Needed</label><select id="pw" name="when" defaultValue="now"><option value="now">Now (immediate)</option><option value="later">Later</option></select></div>
+            </div>
+          )}
+          {quotes.length ? <button className="small">Add to the estimate</button> : null}
+        </form>
+      ) : null}
 
       <div className="card tight">
         <div className="toolbar"><b>Expenses</b><span className="muted small">Every payment made for the event. Tick Invoice when you have the bill.</span>

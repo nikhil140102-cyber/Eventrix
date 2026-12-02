@@ -22,22 +22,33 @@ export default async function HotelTab({ params, searchParams }) {
 
   const Row = ({ r, flight }) => {
     const fid = `o-${r.id}`;
+    const low = Number(r.price) === cheapest(flight ? flights.filter((f) => f.leg === r.leg) : hotels) && r.price != null;
     return (
       <tr className={r.chosen ? 'picked' : ''}>
-        {flight ? <td><input form={fid} name="leg" defaultValue={r.leg} placeholder="Delhi to Mumbai" aria-label="Route" /></td> : null}
-        <td style={{ minWidth: 170 }}><input form={fid} name="name" defaultValue={r.name} aria-label={flight ? 'Airline and flight' : 'Hotel'} style={{ fontWeight: 600 }} /></td>
+        <td style={{ minWidth: 170 }}><input form={fid} name="name" defaultValue={r.name} aria-label={flight ? 'Airline' : 'Hotel'} style={{ fontWeight: 600 }} /></td>
         {flight ? (
           <>
-            <td><input form={fid} name="on_date" type="date" defaultValue={day(r.on_date)} aria-label="Date" /></td>
-            <td><input form={fid} name="dep_time" type="time" defaultValue={r.dep_time} aria-label="Departure" /></td>
-            <td><input form={fid} name="arr_time" type="time" defaultValue={r.arr_time} aria-label="Arrival" /></td>
+            <td><input form={fid} name="flight_no" defaultValue={r.flight_no} placeholder="AI 887" aria-label="Flight number" style={{ width: 90 }} /></td>
+            <td><input form={fid} name="leg" defaultValue={r.leg} placeholder="Delhi to Mumbai" aria-label="Route" /></td>
+            <td><input form={fid} name="on_date" type="date" defaultValue={day(r.on_date)} aria-label="Departure date" /></td>
+            <td><input form={fid} name="dep_time" type="time" defaultValue={r.dep_time} aria-label="Departs" /></td>
+            <td><input form={fid} name="arr_on" type="date" defaultValue={day(r.arr_on)} aria-label="Arrival date" /></td>
+            <td><input form={fid} name="arr_time" type="time" defaultValue={r.arr_time} aria-label="Arrives" /></td>
           </>
         ) : (
-          <td style={{ minWidth: 170 }}><input form={fid} name="distance" defaultValue={r.distance} placeholder="2 km from the venue" aria-label="Distance" /></td>
+          <>
+            <td style={{ minWidth: 170 }}><input form={fid} name="address" defaultValue={r.address} placeholder="Address" aria-label="Address" /></td>
+            <td><input form={fid} name="check_in" type="date" defaultValue={day(r.check_in)} aria-label="Check-in" /></td>
+            <td><input form={fid} name="check_out" type="date" defaultValue={day(r.check_out)} aria-label="Check-out" /></td>
+            <td><input form={fid} name="room_type" defaultValue={r.room_type} placeholder="Deluxe twin" aria-label="Room type" /></td>
+            <td><input form={fid} name="rooms" type="number" min="1" defaultValue={r.rooms ?? ''} aria-label="Rooms" style={{ width: 70 }} /></td>
+            <td style={{ minWidth: 150 }}><input form={fid} name="distance" defaultValue={r.distance} placeholder="2 km from the venue" aria-label="Distance" /></td>
+            <td><input form={fid} name="contact" defaultValue={r.contact} placeholder="Phone" aria-label="Hotel contact" /></td>
+          </>
         )}
         <td className="num"><input form={fid} name="price" inputMode="decimal" defaultValue={num(r.price)} aria-label="Price" style={{ textAlign: 'right', width: 110 }} /></td>
         <td style={{ minWidth: 150 }}><input form={fid} name="notes" defaultValue={r.notes} aria-label="Notes" /></td>
-        <td>{r.chosen ? <span className="chip st-done">Picked</span> : <span className="muted small">{Number(r.price) === cheapest(flight ? flights.filter((f) => f.leg === r.leg) : hotels) && r.price != null ? 'Lowest' : ''}</span>}</td>
+        <td>{r.chosen ? <span className="chip st-done">Picked</span> : <span className="muted small">{low ? 'Lowest' : ''}</span>}</td>
         <td className="sticky-act"><div className="stack">
           <form id={fid} action={T.updateOption}><Hid eventId={e.id} tab="hotel" id={r.id} /><input type="hidden" name="kind" value={r.kind} /><Act k="save" /></form>
           <form action={T.pickOption}><Hid eventId={e.id} tab="hotel" id={r.id} /><Act k={r.chosen ? 'picked' : 'pick'} /></form>
@@ -50,9 +61,9 @@ export default async function HotelTab({ params, searchParams }) {
   return (
     <EventFrame event={e} tab="hotel" sp={sp}>
       <div className="card tight">
-        <div className="toolbar"><b>Flight options</b><span className="muted small">Add each flight you are considering for a route, compare the prices, then pick one. A guest&apos;s own ticket goes in Guest travel.</span></div>
+        <div className="toolbar"><b>Flight options</b><span className="muted small">Add each flight you are considering (flight number, departure and arrival), compare the prices, then pick one. Then give it to guests from the Guest travel tab.</span></div>
         <table className="tbl-pad sticky-first">
-          <thead><tr><th>Route</th><th>Airline and flight</th><th>Date</th><th>Departs</th><th>Arrives</th><th className="num">Price</th><th>Notes</th><th></th><th className="sticky-act">Actions</th></tr></thead>
+          <thead><tr><th>Airline</th><th>Flight no.</th><th>Route</th><th>Departs on</th><th>Time</th><th>Arrives on</th><th>Time</th><th className="num">Price</th><th>Notes</th><th></th><th className="sticky-act">Actions</th></tr></thead>
           <tbody>
             {legs.map((leg) => flights.filter((f) => f.leg === leg).map((r) => <Row key={r.id} r={r} flight />))}
           </tbody>
@@ -62,10 +73,12 @@ export default async function HotelTab({ params, searchParams }) {
           <Hid eventId={e.id} tab="hotel" /><input type="hidden" name="kind" value="flight" />
           <div className="form-grid">
             <div><label htmlFor="f_leg">Route</label><input id="f_leg" name="leg" placeholder="Delhi to Mumbai" list="legs" /><datalist id="legs">{legs.map((l) => <option key={l} value={l} />)}</datalist></div>
-            <div><label htmlFor="f_name">Airline and flight</label><input id="f_name" name="name" required placeholder="AI 887" /></div>
-            <div><label htmlFor="f_date">Date</label><input id="f_date" name="on_date" type="date" /></div>
-            <div><label htmlFor="f_dep">Departs</label><input id="f_dep" name="dep_time" type="time" /></div>
-            <div><label htmlFor="f_arr">Arrives</label><input id="f_arr" name="arr_time" type="time" /></div>
+            <div><label htmlFor="f_name">Airline</label><input id="f_name" name="name" required placeholder="Air India" /></div>
+            <div><label htmlFor="f_no">Flight number</label><input id="f_no" name="flight_no" placeholder="AI 887" /></div>
+            <div><label htmlFor="f_date">Departs on</label><input id="f_date" name="on_date" type="date" /></div>
+            <div><label htmlFor="f_dep">Departure time</label><input id="f_dep" name="dep_time" type="time" /></div>
+            <div><label htmlFor="f_arr_on">Arrives on</label><input id="f_arr_on" name="arr_on" type="date" /></div>
+            <div><label htmlFor="f_arr">Arrival time</label><input id="f_arr" name="arr_time" type="time" /></div>
             <div><label htmlFor="f_price">Price (₹)</label><input id="f_price" name="price" inputMode="decimal" placeholder="4750" /></div>
             <div><label htmlFor="f_notes">Notes</label><input id="f_notes" name="notes" /></div>
           </div>
@@ -74,9 +87,9 @@ export default async function HotelTab({ params, searchParams }) {
       </div>
 
       <div className="card tight">
-        <div className="toolbar"><b>Hotel options</b><span className="muted small">Compare hotels by distance and price, then pick one.</span></div>
+        <div className="toolbar"><b>Hotel options</b><span className="muted small">Compare hotels (address, check-in, check-out, room type, distance, price), then pick one. Then give it to guests from the Guest travel tab.</span></div>
         <table className="tbl-pad sticky-first">
-          <thead><tr><th>Hotel</th><th>Distance</th><th className="num">Price</th><th>Notes</th><th></th><th className="sticky-act">Actions</th></tr></thead>
+          <thead><tr><th>Hotel</th><th>Address</th><th>Check-in</th><th>Check-out</th><th>Room</th><th>Rooms</th><th>Distance</th><th>Contact</th><th className="num">Price</th><th>Notes</th><th></th><th className="sticky-act">Actions</th></tr></thead>
           <tbody>{hotels.map((r) => <Row key={r.id} r={r} />)}</tbody>
         </table>
         {hotels.length === 0 ? <div className="empty">No hotels yet.</div> : null}
@@ -84,7 +97,13 @@ export default async function HotelTab({ params, searchParams }) {
           <Hid eventId={e.id} tab="hotel" /><input type="hidden" name="kind" value="hotel" />
           <div className="form-grid">
             <div><label htmlFor="h_name">Hotel</label><input id="h_name" name="name" required placeholder="Hotel Parle International" /></div>
+            <div><label htmlFor="h_addr">Address</label><input id="h_addr" name="address" /></div>
+            <div><label htmlFor="h_in">Check-in</label><input id="h_in" name="check_in" type="date" /></div>
+            <div><label htmlFor="h_out">Check-out</label><input id="h_out" name="check_out" type="date" /></div>
+            <div><label htmlFor="h_room">Room type</label><input id="h_room" name="room_type" placeholder="Deluxe twin" /></div>
+            <div><label htmlFor="h_rooms">Rooms</label><input id="h_rooms" name="rooms" type="number" min="1" /></div>
             <div><label htmlFor="h_dist">Distance</label><input id="h_dist" name="distance" placeholder="2 km from the venue" /></div>
+            <div><label htmlFor="h_contact">Hotel contact</label><input id="h_contact" name="contact" placeholder="Phone" /></div>
             <div><label htmlFor="h_price">Price per room (₹)</label><input id="h_price" name="price" inputMode="decimal" placeholder="3457" /></div>
             <div><label htmlFor="h_notes">Notes</label><input id="h_notes" name="notes" /></div>
           </div>

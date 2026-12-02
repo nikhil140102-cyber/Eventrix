@@ -47,15 +47,16 @@ export async function createTestLogins(formData) {
   const eventId = str(formData, 'event_id');
   if (password.length < 10) back({ error: 'Choose a password of at least 10 characters for the test logins.' });
   const ev = isUuid(eventId) ? await db.one('select id, title from events where id = $1', [eventId]) : null;
-  if (!ev) back({ error: 'Choose the event the client and vendor logins are for.' });
+  if (!ev) back({ error: 'Choose the event the client, vendor and reception logins are for.' });
   const org = await db.one('select id from organizations order by created_at limit 1');
-  const roles = Object.fromEntries((await db.rows(`select id, key from roles where key in ('event_manager','client','vendor')`)).map((r) => [r.key, r.id]));
-  if (!roles.event_manager || !roles.client || !roles.vendor) back({ error: 'The roles are not set up yet. Open any page once, then try again.' });
+  const roles = Object.fromEntries((await db.rows(`select id, key from roles where key in ('event_manager','client','vendor','reception')`)).map((r) => [r.key, r.id]));
+  if (!roles.event_manager || !roles.client || !roles.vendor || !roles.reception) back({ error: 'The roles are not set up yet. Open any page once, then try again.' });
   const hash = await hashPassword(password);
   const people = [
     ['test.eventmanager@avacast.test', 'Test Event manager', 'event_manager', null],
     ['test.client@avacast.test', 'Test Client (view only)', 'client', ev.id],
     ['test.vendor@avacast.test', 'Test Cab / hotel vendor', 'vendor', ev.id],
+    ['test.reception@avacast.test', 'Test Reception desk', 'reception', ev.id],
   ];
   await db.tx(async (t) => {
     for (const [email, name, roleKey, eventScope] of people) {
@@ -67,5 +68,5 @@ export async function createTestLogins(formData) {
     }
     await audit(t, actor.id, 'platform.test_logins', 'event', ev.id, {});
   });
-  back({ notice: `Test logins are ready for "${ev.title}": test.eventmanager@avacast.test, test.client@avacast.test and test.vendor@avacast.test, all with the password you chose.` });
+  back({ notice: `Test logins are ready for "${ev.title}": test.eventmanager@avacast.test, test.client@avacast.test, test.vendor@avacast.test and test.reception@avacast.test, all with the password you chose.` });
 }

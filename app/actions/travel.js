@@ -3,7 +3,7 @@
 import { redirect } from 'next/navigation';
 import { db } from '@/lib/db.js';
 import { guard, str, url } from '@/lib/guard.js';
-import { isUuid } from '@/lib/format.js';
+import { isUuid, fromInput } from '@/lib/format.js';
 import { eventById } from '@/lib/eventtools.js';
 import { money, dateOrNull } from '@/lib/money.js';
 import { audit } from '@/lib/audit.js';
@@ -21,16 +21,26 @@ const time = (v) => (/^\d{1,2}:\d{2}$/.test(v) ? v.padStart(5, '0') : '');
 
 /* ---------- Hotel and flight options ---------- */
 
+// Fields shared by add and update. Flights use flight_no and arr_on; hotels use the stay fields.
+function optionValues(formData) {
+  const rooms = Number.parseInt(str(formData, 'rooms'), 10);
+  return [
+    str(formData, 'leg').slice(0, 80), str(formData, 'name').slice(0, 120), dateOrNull(str(formData, 'on_date')), time(str(formData, 'dep_time')), time(str(formData, 'arr_time')),
+    str(formData, 'distance').slice(0, 120), money(str(formData, 'price')), str(formData, 'notes').slice(0, 300),
+    str(formData, 'flight_no').slice(0, 20).toUpperCase(), dateOrNull(str(formData, 'arr_on')), dateOrNull(str(formData, 'check_in')), dateOrNull(str(formData, 'check_out')),
+    str(formData, 'room_type').slice(0, 80), Number.isFinite(rooms) && rooms > 0 && rooms < 10000 ? rooms : null, str(formData, 'address').slice(0, 200), str(formData, 'contact').slice(0, 80),
+  ];
+}
+
 export async function addOption(formData) {
   const { e } = await travelEvent(formData);
   const kind = str(formData, 'kind') === 'hotel' ? 'hotel' : 'flight';
-  const name = str(formData, 'name').slice(0, 120);
-  if (!name) redirect(hotelBack(e, { error: kind === 'hotel' ? 'Please enter the hotel name.' : 'Please enter the airline and flight number.' }));
+  const v = optionValues(formData);
+  if (!v[1]) redirect(hotelBack(e, { error: kind === 'hotel' ? 'Please enter the hotel name.' : 'Please enter the airline.' }));
   await db.query(
-    `insert into travel_options (event_id, kind, leg, name, on_date, dep_time, arr_time, distance, price, notes, position)
-     values ($1,$2,$3,$4,$5::date,$6,$7,$8,$9,$10,(select coalesce(max(position),0)+1 from travel_options where event_id = $1 and kind = $2))`,
-    [e.id, kind, str(formData, 'leg').slice(0, 80), name, dateOrNull(str(formData, 'on_date')), time(str(formData, 'dep_time')), time(str(formData, 'arr_time')),
-      str(formData, 'distance').slice(0, 120), money(str(formData, 'price')), str(formData, 'notes').slice(0, 300)]
+    `insert into travel_options (event_id, kind, leg, name, on_date, dep_time, arr_time, distance, price, notes, flight_no, arr_on, check_in, check_out, room_type, rooms, address, contact, position)
+     values ($1,$2,$3,$4,$5::date,$6,$7,$8,$9,$10,$11,$12::date,$13::date,$14::date,$15,$16,$17,$18,(select coalesce(max(position),0)+1 from travel_options where event_id = $1 and kind = $2))`,
+    [e.id, kind, ...v]
   );
   redirect(hotelBack(e, { notice: kind === 'hotel' ? 'Hotel added.' : 'Flight added.' }));
 }
@@ -38,14 +48,46 @@ export async function addOption(formData) {
 export async function updateOption(formData) {
   const { e } = await travelEvent(formData);
   const id = str(formData, 'id');
-  const name = str(formData, 'name').slice(0, 120);
-  if (!isUuid(id) || !name) redirect(hotelBack(e, { error: 'An option needs a name.' }));
+  const v = optionValues(formData);
+  if (!isUuid(id) || !v[1]) redirect(hotelBack(e, { error: 'An option needs a name.' }));
   await db.query(
-    `update travel_options set leg=$3, name=$4, on_date=$5::date, dep_time=$6, arr_time=$7, distance=$8, price=$9, notes=$10 where id=$1 and event_id=$2`,
-    [id, e.id, str(formData, 'leg').slice(0, 80), name, dateOrNull(str(formData, 'on_date')), time(str(formData, 'dep_time')), time(str(formData, 'arr_time')),
-      str(formData, 'distance').slice(0, 120), money(str(formData, 'price')), str(formData, 'notes').slice(0, 300)]
+    `update travel_options set leg=$3, name=$4, on_date=$5::date, dep_time=$6, arr_time=$7, distance=$8, price=$9, notes=$10, flight_no=$11, arr_on=$12::date, check_in=$13::date, check_out=$14::date, room_type=$15, rooms=$16, address=$17, contact=$18 where id=$1 and event_id=$2`,
+    [id, e.id, ...v]
   );
   redirect(hotelBack(e, { notice: 'Saved.' }));
+}
+
+// Gives the chosen guests a booking filled in from a flight or hotel option (flight number, times, check-in and check-out...).
+export async function assignOption(formData) {
+  const { e, user } = await travelEvent(formData);
+  const optId = str(formData, 'option_id');
+  const opt = isUuid(optId) ? await db.one('select * from travel_options where id = $1 and event_id = $2', [optId, e.id]) : null;
+  const ids = formData.getAll('user_id').map(String).filter(isUuid).slice(0, 300);
+  const back = (p) => url(`/admin/events/${e.slug}/travel`, p);
+  if (!opt || ids.length === 0) redirect(back({ error: 'Choose a flight or hotel and at least one guest.' }));
+  const people = await db.rows(
+    `select distinct u.id, u.full_name, u.email from registrations r join users u on u.id = r.user_id
+      where r.event_id = $1 and r.user_id = any($2::uuid[]) and r.status in ('confirmed','attended')`,
+    [e.id, ids]
+  );
+  const d = (x) => (x ? new Date(x).toISOString().slice(0, 10) : '');
+  const isFlight = opt.kind === 'flight';
+  const starts = isFlight ? (opt.on_date ? fromInput(`${d(opt.on_date)}T${opt.dep_time || '00:00'}`) : null) : (opt.check_in ? fromInput(`${d(opt.check_in)}T00:00`) : null);
+  const ends = isFlight ? (opt.arr_on || opt.on_date ? fromInput(`${d(opt.arr_on || opt.on_date)}T${opt.arr_time || '00:00'}`) : null) : (opt.check_out ? fromInput(`${d(opt.check_out)}T00:00`) : null);
+  const details = (isFlight
+    ? [opt.leg, opt.flight_no ? `Flight ${opt.flight_no}` : '', opt.dep_time ? `departs ${opt.dep_time}` : '', opt.arr_time ? `arrives ${opt.arr_time}` : '']
+    : [opt.address, opt.check_in ? `Check-in ${d(opt.check_in)}` : '', opt.check_out ? `check-out ${d(opt.check_out)}` : '', opt.room_type, opt.contact ? `Contact ${opt.contact}` : '']
+  ).filter(Boolean).join(' · ');
+  await db.tx(async (t) => {
+    for (const p of people) {
+      await t.query(
+        `insert into travel_bookings (event_id, user_id, kind, provider, reference, details, starts_at, ends_at, status, option_id) values ($1,$2,$3,$4,$5,$6,$7,$8,'booked',$9)`,
+        [e.id, p.id, opt.kind, opt.name, isFlight ? opt.flight_no : '', details, starts, ends, opt.id]
+      );
+    }
+    await audit(t, user.id, 'travel.option_assigned', 'travel_option', opt.id, { guests: people.length });
+  });
+  redirect(back({ notice: people.length ? `${opt.name} added for ${people.length} ${people.length === 1 ? 'guest' : 'guests'}. Edit any booking below if their details differ.` : 'None of those people are confirmed guests of this event.' }));
 }
 
 // Picks an option. Only one flight per route (leg), and one hotel, can be picked at a time; picking the picked one again undoes it.

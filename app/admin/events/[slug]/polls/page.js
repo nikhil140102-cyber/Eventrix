@@ -76,7 +76,7 @@ export default async function PollsTab({ params, searchParams }) {
                   <button className="small secondary">{s === 'open' ? (p.status === 'closed' ? 'Reopen' : 'Open') : s === 'closed' ? 'Close' : 'Back to draft'}</button>
                 </form>
               )) : null}
-              {manage ? <form action={A.deletePoll}><Hid eventId={e.id} tab="polls" id={p.id} /><button className="small danger">Delete poll</button></form> : null}
+              {manage ? <form action={A.deletePoll}><Hid eventId={e.id} tab="polls" id={p.id} /><button className="small danger" data-confirm="The poll, its options and all votes are deleted.">Delete poll</button></form> : null}
             </div>
           </div>
         ))}

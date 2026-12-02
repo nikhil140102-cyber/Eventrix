@@ -12,7 +12,8 @@ import { FEATURES, eventFeatures } from '@/lib/features.js';
 const TABS = [
   ['', 'Details', null, null],
   ['setup', 'Setup', null, 'event.setup'],
-  ['plan', 'Plan', null, 'plan.manage'],
+  ['plan', 'Plan', 'plan', 'plan.manage'],
+  ['checklist', 'Checklist', 'checklist', 'plan.manage'],
   ['registrations', 'Registrations', null, 'registration.view'],
   ['guests', 'Guests', null, 'guest.view'],
   ['hosts', 'Hosts', null, 'guest.view'],
@@ -72,6 +73,7 @@ export default async function EventFrame({ event, tab = '', sp = {}, children })
       >
         {event.status === 'open' ? <Link className="btn secondary small" href={`/e/${event.slug}`}>Public page</Link> : null}
         <Link className="btn secondary small" href={`/staff/${event.slug}`}>Event-day view</Link>
+        <Link className="btn secondary small" href={`/reception/${event.slug}`}>Reception desk</Link>
       </PageHead>
       <nav className="tabs">
         {TABS.filter(([, , f, perm]) => (!f || features.has(f)) && (!perm || shown.has(perm))).map(([key, label]) => (

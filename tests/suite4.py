@@ -99,8 +99,8 @@ T('guest phone edited', '+91 77777 00007' in ad.get(gp).text)
 tp=ad.get(f'/admin/events/{slug}/template?kind=guests&format=csv').text
 T('guest sample csv columns', tp.startswith('Name,Email,Phone,Company'), tp[:60])
 # formula neutralised, using the admin add-registration form
-rf=[x for x in ad.forms(f'/admin/events/{slug}/registrations') if {'full_name','email','password'}<=set(x[1]) and 'id' not in x[1]][0]
-ad.s.post(B+f'/admin/events/{slug}/registrations',files={rf[0]:(None,''),**{k:(None,v) for k,v in {**rf[1],'full_name':'=HYPERLINK("http://evil.test","x")','email':'formula2@x.test','password':'Guest@12345'}.items()}},allow_redirects=False)
+rf=[x for x in ad.forms(f'/admin/events/{slug}/registrations') if {'full_name','email'}<=set(x[1]) and 'id' not in x[1]][0]
+ad.s.post(B+f'/admin/events/{slug}/registrations',files={rf[0]:(None,''),**{k:(None,v) for k,v in {**rf[1],'full_name':'=HYPERLINK("http://evil.test","x")','email':'formula2@x.test'}.items()}},allow_redirects=False)
 body=ad.get('/admin/database/export?q=formula2').content.decode()
 T('csv formula neutralised (admin-added)', "'=HYPERLINK" in body and '\n=HYPERLINK' not in body, body[-200:])
 # audit

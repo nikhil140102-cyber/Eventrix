@@ -56,7 +56,7 @@ export default async function RolesPage({ searchParams }) {
           {roles.filter((r) => !SYSTEM_ROLES.includes(r.key)).length === 0 ? <p className="muted">No custom roles yet.</p> : null}
           {roles.filter((r) => !SYSTEM_ROLES.includes(r.key)).map((r) => (
             <div key={r.id} className="act-row"><div style={{ flex: 1 }}><b>{r.name}</b><div className="muted small">{r.description || '—'} · {r.people} assigned</div></div>
-              <form action={deleteRole}><input type="hidden" name="key" value={r.key} /><button className="small danger" style={{ marginTop: 0 }}>Delete</button></form></div>
+              <form action={deleteRole}><input type="hidden" name="key" value={r.key} /><button className="small danger" style={{ marginTop: 0 }} data-confirm="People who have this role lose its access. This cannot be undone." data-confirm-label="Delete role" data-confirm-title={`Delete the role "${r.name}"?`}>Delete</button></form></div>
           ))}
           <p className="muted small" style={{ marginTop: 12 }}>Built-in roles ({SYSTEM_ROLES.join(', ')}) cannot be deleted.</p>
         </div>

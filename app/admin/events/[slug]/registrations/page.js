@@ -19,7 +19,7 @@ export default async function RegistrationsTab({ params, searchParams }) {
   const { slug } = await params;
   const sp = await searchParams;
   const { event: e, user } = await loadAdminEvent(slug, 'registration.view');
-  const [manage, exportCsv, resend, checkin, approve] = await Promise.all(
+  const [manage, exportCsv, , checkin, approve] = await Promise.all(
     ['registration.manage', 'registration.export', 'registration.resend_login', 'registration.checkin', 'registration.approve'].map((p) => can(user.id, p, e.id))
   );
   const groups = await db.rows('select id, name from event_groups where event_id = $1 order by position, created_at', [e.id]);
@@ -81,7 +81,6 @@ export default async function RegistrationsTab({ params, searchParams }) {
                       {manage ? <form id={fid} action={A.updateRegistration}><Hid eventId={e.id} tab="registrations" id={r.id} /><Act k="save" /></form> : null}
                       {approve && ['pending', 'waitlisted', 'rejected'].includes(r.status) ? <form action={decideRegistration}><Hid eventId={e.id} tab="registrations" id={r.id} extra={{ decision: 'approve' }} /><Act k="accept" /></form> : null}
                       {approve && ['pending', 'waitlisted', 'confirmed'].includes(r.status) ? <form action={decideRegistration}><Hid eventId={e.id} tab="registrations" id={r.id} extra={{ decision: 'reject' }} /><Act k="reject" /></form> : null}
-                      {resend ? <form action={A.resendLogin}><Hid eventId={e.id} tab="registrations" extra={{ user_id: r.user_id }} /><Act k="resend" /></form> : null}
                       {manage ? <form action={A.removeRegistration}><Hid eventId={e.id} tab="registrations" id={r.id} /><Act k="remove" /></form> : null}
                     </div>
                   </td>
@@ -103,7 +102,7 @@ export default async function RegistrationsTab({ params, searchParams }) {
       {manage ? (
         <form action={A.addRegistration} className="card">
           <h2>Add a registration</h2>
-          <p className="muted small">For people who register by phone or at the desk. New people get a temporary login by email, or set a password here and tell them yourself.</p>
+          <p className="muted small">For people who register by phone or at the desk. Login emails are sent from the Guests tab, only to people who are selected for the event.</p>
           <Hid eventId={e.id} tab="registrations" />
           <div className="form-grid">
             <div><label htmlFor="a_name">Full name</label><input id="a_name" name="full_name" required /></div>
@@ -111,7 +110,6 @@ export default async function RegistrationsTab({ params, searchParams }) {
             <div><label htmlFor="a_phone">Phone</label><input id="a_phone" name="phone" /></div>
             <div><label htmlFor="a_company">Company</label><input id="a_company" name="company" /></div>
             <div><label htmlFor="a_job">Job title</label><input id="a_job" name="job_title" /></div>
-            <div><label htmlFor="a_pw">Password (optional)</label><input id="a_pw" name="password" type="text" minLength={8} autoComplete="off" placeholder="Leave empty to email a temporary one" /></div>
             <div><label htmlFor="a_status">Status</label><select id="a_status" name="status" defaultValue="confirmed">{STATUSES.map((s) => <option key={s}>{s}</option>)}</select></div>
           </div>
           <button>Add registration</button>

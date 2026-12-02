@@ -1,7 +1,7 @@
 /* Eventrix — "paper and ink": warm paper background, ink text, one indigo accent, a coral spark.
    Flat cards with hairline borders, a serif for headings, almost no shadows or motion. Plain CSS. */
 :root {
-  --paper: #f6f3ec; --paper2: #eeeadf; --card: #fffefb; --ink: #1c1b2e; --muted: #6f6c7d; --line: #e4dfd3; --line2: #d6d0c1;
+  --paper: #f6f3ec; --paper2: #eeeadf; --card: #fffefb; --ink: #1c1b2e; --muted: #5f5c70; --line: #e4dfd3; --line2: #d6d0c1;
   --accent: #4f46e5; --accent-d: #3730a3; --accent2: #ecebfd; --spark: #f26b3a;
   --green: #1c7a52; --greenbg: #e1f1e7; --amber: #946200; --amberbg: #faefcf; --red: #b73a2b; --redbg: #fbe6e1;
   --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
@@ -412,7 +412,7 @@ body { background: radial-gradient(1200px 500px at 85% -10%, rgba(79,70,229,.07)
 .stat, .mini { border-radius: var(--r); box-shadow: var(--shadow-sm); transition: transform .2s, box-shadow .2s; }
 .stat:hover, .mini:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-h1 { background: linear-gradient(120deg, var(--ink) 40%, var(--accent-d)); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+h1 .badge, h1 .pill { -webkit-text-fill-color: currentColor; }
 input, select, textarea { border-radius: 9px; transition: border-color .15s, box-shadow .15s; }
 input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: var(--ring); }
 button, .btn { border-radius: 9px; transition: transform .12s, box-shadow .15s, background .15s, filter .15s; }
@@ -487,3 +487,55 @@ body.nav-open .hamb span:nth-child(3) { transform: translateY(-6px) rotate(-45de
   .top .search { min-width: 0; }
 }
 @media (max-width: 460px) { .top-logo .lw, .top-logo .lw-x { display: none; } }
+
+/* ---------- Patch 07: confirm pop-up ---------- */
+.confirm-back { position: fixed; inset: 0; z-index: 200; background: rgba(28,27,46,.5); backdrop-filter: blur(3px); display: grid; place-items: center; padding: 16px; animation: fade .15s ease both; }
+.confirm { width: min(420px, 100%); background: var(--card); border-radius: 16px; padding: 24px; box-shadow: 0 24px 60px -12px rgba(28,27,46,.45); text-align: center; animation: rise .2s ease both; }
+.confirm-ic { width: 44px; height: 44px; margin: 0 auto 12px; border-radius: 50%; background: var(--redbg); color: var(--red); display: grid; place-items: center; font-weight: 800; font-size: 22px; }
+.confirm h3 { margin: 0 0 6px; font-size: 1.2rem; overflow-wrap: anywhere; }
+.confirm p { margin: 0 0 18px; color: var(--muted); }
+.confirm-btns { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.confirm-btns button { margin: 0; min-width: 120px; }
+button.danger.solid, button.danger.solid:hover { background: var(--red); color: #fff; border-color: var(--red); box-shadow: 0 6px 16px -8px rgba(183,58,43,.7); }
+
+/* ---------- Patch 08: reception desk, chips, card folding ---------- */
+.chips-row { display: flex; gap: 8px; flex-wrap: wrap; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+.chip-link { padding: 6px 14px; border-radius: 99px; border: 1px solid var(--line2); color: var(--ink); font-weight: 600; font-size: .85rem; background: var(--card); }
+.chip-link:hover { text-decoration: none; border-color: var(--accent); background: var(--accent2); }
+.chip-link.act { background: linear-gradient(135deg, var(--accent), var(--accent-d)); color: #fff; border-color: transparent; }
+button.desk-btn { margin: 0; padding: .7rem 1.1rem; min-width: 168px; font-size: 1rem; }
+table.desk td { padding-top: .7rem; padding-bottom: .7rem; }
+.pick-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 2px 14px; max-height: 240px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; background: var(--card); margin-bottom: 12px; }
+.tog-row { display: flex; align-items: center; gap: 8px; margin: 0; padding: 5px 0; font-weight: 500; }
+.tog-row input { width: 18px; height: 18px; flex: none; margin: 0; }
+
+/* ---------- Patch 08: sidebar toggle (icons only), card folding ---------- */
+.hamb { display: flex; }
+.side { transition: width .2s ease; }
+@media (min-width: 901px) {
+  body.side-mini .side { width: 68px; padding-left: 8px; padding-right: 8px; align-items: stretch; }
+  body.side-mini .side .lbl, body.side-mini .side .sec, body.side-mini .side .nav .n, body.side-mini .side .nav.sub,
+  body.side-mini .side .logo .lw, body.side-mini .side .logo .lw-x, body.side-mini .side .me-name, body.side-mini .side .me form { display: none; }
+  body.side-mini .side .logo { justify-content: center; padding: 2px 0 14px; }
+  body.side-mini .side .nav { justify-content: center; padding: 10px 0; }
+  body.side-mini .side .nav .ic { width: auto; font-size: 16px; opacity: 1; }
+  body.side-mini .side .me { justify-content: center; padding: 12px 0 2px; }
+  body.side-mini .side .nav:hover { transform: none; }
+}
+.top .hamb { margin-right: 2px; }
+@media (min-width: 901px) { .top-logo { display: none; } }
+
+/* card folding: click a card's heading (or its arrow) to fold it */
+.card > h2:first-child, .card > h3:first-child, .card > div.toolbar:first-child, .card > .stage-head:first-child { position: relative; cursor: pointer; padding-right: 48px; user-select: none; }
+.card > h2:first-child { margin-bottom: .7rem; }
+.card > h2:first-child::after, .card > h3:first-child::after, .card > div.toolbar:first-child::after, .card > .stage-head:first-child::after {
+  content: ''; position: absolute; right: 16px; top: 50%; width: 22px; height: 22px; margin-top: -11px; border-radius: 50%;
+  background: var(--accent2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234f46e5' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") center / 14px no-repeat;
+  transition: transform .2s, background-color .15s;
+}
+.card > h2:first-child:hover::after, .card > h3:first-child:hover::after, .card > div.toolbar:first-child:hover::after, .card > .stage-head:first-child:hover::after { background-color: #dcd9fb; }
+.card.folded > h2:first-child::after, .card.folded > h3:first-child::after, .card.folded > div.toolbar:first-child::after, .card.folded > .stage-head:first-child::after { transform: rotate(-90deg); }
+.card.folded > :not(:first-child) { display: none !important; }
+.card.folded > div.toolbar:first-child { border-bottom: 0; }
+.card.folded > h2:first-child { margin-bottom: 0; }
+@media print { .card > h2:first-child::after, .card > div.toolbar:first-child::after { display: none; } .card.folded > :not(:first-child) { display: block !important; } }

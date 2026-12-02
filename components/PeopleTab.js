@@ -14,10 +14,10 @@ export default async function PeopleTab({ params, searchParams, side = 'guest' }
   const sp = await searchParams;
   const { event: e, user } = await loadAdminEvent(slug, 'guest.view');
   const manage = await can(user.id, 'guest.manage', e.id);
+  const resend = await can(user.id, 'registration.resend_login', e.id);
   const everyone = await db.rows('select * from guests where event_id = $1 order by side, full_name', [e.id]);
   const guests = everyone.filter((g) => g.side === side);
   const count = (f) => guests.filter(f).length;
-  const cab = everyone.filter((g) => g.needs_cab);
   const stats = isHost ? [
     ['Hosts', guests.length],
     ['Arrived', count((g) => g.status === 'attended')],
@@ -55,10 +55,11 @@ export default async function PeopleTab({ params, searchParams, side = 'guest' }
                   <td><input form={fid} name="needs_cab" type="checkbox" defaultChecked={g.needs_cab} disabled={!manage} aria-label="Needs a cab" /></td>
                   <td><select form={fid} name="status" defaultValue={g.status} disabled={!manage}>{STATUS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></td>
                   <td><input form={fid} name="absence_reason" defaultValue={g.absence_reason} disabled={!manage} /></td>
-                  <td className="sticky-act">{manage ? (
+                  <td className="sticky-act">{manage || resend ? (
                     <div className="stack">
-                      <form id={fid} action={A.updateGuest}><Hid eventId={e.id} tab={tab} id={g.id} /><Act k="save" /></form>
-                      <form action={A.deleteGuest}><Hid eventId={e.id} tab={tab} id={g.id} /><Act k="remove" /></form>
+                      {manage ? <form id={fid} action={A.updateGuest}><Hid eventId={e.id} tab={tab} id={g.id} /><Act k="save" /></form> : null}
+                      {resend && g.registration_id && ['confirmed', 'attended'].includes(g.status) ? <form action={A.resendGuestLogin}><Hid eventId={e.id} tab={tab} id={g.id} /><Act k="resend" /></form> : null}
+                      {manage ? <form action={A.deleteGuest}><Hid eventId={e.id} tab={tab} id={g.id} /><Act k="remove" /></form> : null}
                     </div>) : null}</td>
                 </tr>
               );
@@ -67,29 +68,6 @@ export default async function PeopleTab({ params, searchParams, side = 'guest' }
         </table></div>
         {guests.length === 0 ? <div className="empty">{isHost ? 'No hosts yet.' : 'No guests yet.'}</div> : null}
       </div>
-      {!isHost ? (
-      <div className="card tight">
-        <div className="toolbar"><b>Cab pickup list</b><span className="muted small">{cab.length} {cab.length === 1 ? 'guest needs' : 'guests need'} a cab. Tick &ldquo;Cab&rdquo; in the guest list above to add someone.</span>{cab.length ? <a className="btn small secondary" href={`/admin/events/${e.slug}/cab-list`}>Download for the cab vendor</a> : null}</div>
-        {cab.length === 0 ? <div className="empty">No one is on the cab list yet.</div> : (
-          <div className="scroll-x"><table className="tbl-pad cab-tbl">
-            <thead><tr><th>Name</th><th>Phone</th><th>Pick-up address</th><th>Drop address</th><th>Remarks</th><th></th></tr></thead>
-            <tbody>{cab.map((g) => {
-              const cid = `cab-${g.id}`;
-              return (
-                <tr key={g.id}>
-                  <td><b>{g.full_name}</b></td>
-                  <td className="muted">{g.phone || '-'}</td>
-                  <td><input form={cid} name="pickup_address" defaultValue={g.pickup_address} disabled={!manage} /></td>
-                  <td><input form={cid} name="drop_address" defaultValue={g.drop_address} disabled={!manage} /></td>
-                  <td><input form={cid} name="cab_remarks" defaultValue={g.cab_remarks} disabled={!manage} /></td>
-                  <td>{manage ? <form id={cid} action={A.updateCabDetails}><Hid eventId={e.id} tab={tab} id={g.id} /><Act k="save" /></form> : null}</td>
-                </tr>
-              );
-            })}</tbody>
-          </table></div>
-        )}
-      </div>
-      ) : null}
       {manage ? (
         <form action={A.addGuest} className="card">
           <h2>{isHost ? 'Add a host' : 'Add a guest'}</h2>

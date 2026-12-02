@@ -1,6 +1,7 @@
 import EventFrame, { Hid, loadAdminEvent } from '@/components/EventFrame.js';
 import Act from '@/components/Act.js';
 import * as S from '@/app/actions/setup.js';
+import * as T from '@/app/actions/travel.js';
 import { db } from '@/lib/db.js';
 import { toInput } from '@/lib/format.js';
 
@@ -12,9 +13,10 @@ export default async function TravelTab({ params, searchParams }) {
   const { slug } = await params;
   const sp = await searchParams;
   const { event: e } = await loadAdminEvent(slug, 'travel.manage');
-  const [rows, guests] = await Promise.all([
+  const [rows, guests, options] = await Promise.all([
     db.rows(`select b.*, u.full_name, u.email from travel_bookings b join users u on u.id = b.user_id where b.event_id = $1 order by u.full_name, b.starts_at nulls last`, [e.id]),
     db.rows(`select u.id, u.full_name, u.email from registrations r join users u on u.id = r.user_id where r.event_id = $1 and r.status in ('confirmed','attended') order by u.full_name limit 300`, [e.id]),
+    db.rows('select id, kind, leg, name, flight_no, on_date, check_in, chosen from travel_options where event_id = $1 order by kind desc, chosen desc, leg, position', [e.id]),
   ]);
   return (
     <EventFrame event={e} tab="travel" sp={sp}>
@@ -46,6 +48,21 @@ export default async function TravelTab({ params, searchParams }) {
         </table>
         {rows.length === 0 ? <div className="empty">No bookings yet.</div> : null}
       </div>
+      {options.length && guests.length ? (
+        <form action={T.assignOption} className="card">
+          <h2>Give a flight or hotel to guests</h2>
+          <p className="muted small">Pick one of the options from the Hotel &amp; flights tab and tick the guests who take it. Their flight number, arrival time, hotel, check-in and check-out are filled in for you; you can edit each booking above afterwards.</p>
+          <Hid eventId={e.id} tab="travel" />
+          <label htmlFor="as_opt">Option</label>
+          <select id="as_opt" name="option_id" required defaultValue="">
+            <option value="" disabled>Choose a flight or hotel</option>
+            {options.map((o) => <option key={o.id} value={o.id}>{o.kind === 'flight' ? 'Flight' : 'Hotel'}: {o.name}{o.flight_no ? ` ${o.flight_no}` : ''}{o.leg ? ` (${o.leg})` : ''}{o.chosen ? ' - picked' : ''}</option>)}
+          </select>
+          <label>Guests</label>
+          <div className="pick-list">{guests.map((g) => <label key={g.id} className="tog-row"><input type="checkbox" name="user_id" value={g.id} /> {g.full_name || g.email}</label>)}</div>
+          <button>Add to the chosen guests</button>
+        </form>
+      ) : null}
       <form action={S.addBooking} className="card">
         <h2>Add a booking</h2>
         <Hid eventId={e.id} tab="travel" />

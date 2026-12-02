@@ -116,8 +116,8 @@ export default async function SetupTab({ params, searchParams }) {
   -H "Content-Type: application/json" \\
   -d '{"full_name":"Asha Rao","email":"asha@example.com","phone":"98100 00000","company":"Acme"}'`}</pre></details>
             <div className="row" style={{ marginTop: 10 }}>
-              <form action={S.regenerateSyncKey}><Hid eventId={e.id} tab="setup" /><button className="secondary small" style={{ marginTop: 0 }}>Make a new key</button></form>
-              <form action={S.regenerateSyncKey}><Hid eventId={e.id} tab="setup" extra={{ clear: '1' }} /><button className="danger small" style={{ marginTop: 0 }}>Remove the key</button></form>
+              <form action={S.regenerateSyncKey}><Hid eventId={e.id} tab="setup" /><button className="secondary small" style={{ marginTop: 0 }} data-confirm="The old key stops working straight away. Update the landing page with the new key or sign-ups will fail." data-confirm-label="Make a new key" data-confirm-title="Make a new sync key?">Make a new key</button></form>
+              <form action={S.regenerateSyncKey}><Hid eventId={e.id} tab="setup" extra={{ clear: '1' }} /><button className="danger small" style={{ marginTop: 0 }} data-confirm="The landing page can no longer send sign-ups to this event until you create a new key.">Remove the key</button></form>
             </div>
           </>
         ) : (

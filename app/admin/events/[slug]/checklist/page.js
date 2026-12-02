@@ -1,9 +1,7 @@
-import { redirect } from 'next/navigation';
+import PlanBoard from '@/components/PlanBoard.js';
 
 export const dynamic = 'force-dynamic';
 
-// The checklist is part of the Plan now. Old links and bookmarks land there.
-export default async function ChecklistMoved({ params }) {
-  const { slug } = await params;
-  redirect(`/admin/events/${slug}/plan`);
+export default function ChecklistPage(props) {
+  return <PlanBoard {...props} mode="checklist" />;
 }

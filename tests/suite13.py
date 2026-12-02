@@ -35,9 +35,9 @@ D='/admin/events/demo-summit-2027'
 # ---- modules in Setup
 sp=ad.get(D+'/setup').text
 T('Setup has the new module cards', all(x in sp for x in ['Hotel and flight options','Cab list and vendor quotes','Budget and expenses','Guest tickets and stay']))
-T('Checklist module card is gone', 'Event-day checklist' not in sp and 'name="f_checklist"' not in sp)
+T('Setup has separate Plan and Checklist cards', 'name="f_plan"' in sp and 'name="f_checklist"' in sp, [m for m in re.findall(r'name="(f_[a-z_]+)"',sp)])
 nav=ad.get(D).text; nav=nav[nav.index('class="tabs"'):nav.index('</nav>')]
-T('tab order: Itinerary, Guest travel, Hotel & flights, Cab, Budget', [nav.find(x) for x in ['>Itinerary<','>Guest travel<','>Hotel &amp; flights<','>Cab<','>Budget<']]==sorted([nav.find(x) for x in ['>Itinerary<','>Guest travel<','>Hotel &amp; flights<','>Cab<','>Budget<']]) and '>Checklist<' not in nav)
+T('tab order: Plan, Checklist, ... Itinerary, Guest travel, Hotel & flights, Cab, Budget', (lambda xs: xs==sorted(xs) and min(xs)>0)([nav.find(x) for x in ['>Plan<','>Checklist<','>Itinerary<','>Guest travel<','>Hotel &amp; flights<','>Cab<','>Budget<']]), nav[:300])
 
 # ---- a fresh evening event: modules default, tagged tasks hidden, then shown
 f=ad.find('/admin/events',['title','starts_at'])

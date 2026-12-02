@@ -21,8 +21,8 @@ export default async function StaffEvent({ params, searchParams }) {
   if (!event) notFound();
   if (!(await can(user.id, 'dashboard.view', event.id))) redirect('/forbidden');
 
-  const [canRegs, canCheckin, canGuests, canPolls, canAdmin] = await Promise.all(
-    ['registration.view', 'registration.checkin', 'guest.view', 'poll.control', 'event.edit'].map((p) => can(user.id, p, event.id))
+  const [canRegs, canCheckin, canGuests, canPolls, canAdmin, canReception] = await Promise.all(
+    ['registration.view', 'registration.checkin', 'guest.view', 'poll.control', 'event.edit', 'reception.desk'].map((p) => can(user.id, p, event.id))
   );
   const stats = await db.one('select * from v_event_dashboard where event_id = $1', [event.id]);
   const q = String(sp.q || '').trim();
@@ -47,6 +47,7 @@ export default async function StaffEvent({ params, searchParams }) {
     <Dash active={`event:${event.slug}`}>
       <PageHead crumb={<><Link href="/staff">Event day</Link> / {event.title}</>} title={event.title} sub={`${fmt(event.starts_at, event.timezone) || 'Date to be announced'} · ${whereText(event)}`}>
         {canAdmin ? <Link className="btn secondary small" href={`/admin/events/${event.slug}`}>Admin view</Link> : null}
+        {canReception ? <Link className="btn secondary small" href={`/reception/${event.slug}`}>Reception desk</Link> : null}
       </PageHead>
       <Alert error={sp.error} notice={sp.notice} />
       <div className="grid stats">

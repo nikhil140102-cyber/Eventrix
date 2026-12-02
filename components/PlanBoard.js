@@ -1,0 +1,162 @@
+import EventFrame, { Hid, loadAdminEvent } from '@/components/EventFrame.js';
+import * as A from '@/app/actions/admin.js';
+import { db } from '@/lib/db.js';
+import TemplateCard from '@/components/TemplateCard.js';
+import { can } from '@/lib/permissions.js';
+import { TASK_STATUS, PRIORITIES, taskVisible } from '@/lib/plan.js';
+import { FEATURES, eventFeatures } from '@/lib/features.js';
+import { IconSelect, DateSelect } from '@/components/PlanControls.js';
+import { Link as LinkIcon, Person, Plus, Save, StatusIcon, Trash } from '@/components/icons.js';
+
+const day = (d) => (d ? new Date(d).toISOString().slice(0, 10) : '');
+const pretty = (d) => (d ? new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : '');
+
+// Shared by the Plan tab (mode="plan") and the Checklist tab (mode="checklist"). Both read the same stages and tasks:
+// stages whose source starts with "checklist" (before the event / event day / after the event) belong to the Checklist tab.
+export default async function PlanBoard({ params, searchParams, mode = 'plan' }) {
+  const isList = mode === 'checklist';
+  const { slug } = await params;
+  const sp = await searchParams;
+  const { event: e, user } = await loadAdminEvent(slug, 'plan.manage');
+  const canTemplate = await can(user.id, 'event.create');
+  const [allStages, everyTask, features] = await Promise.all([
+    db.rows('select * from event_stages where event_id = $1 order by position, created_at', [e.id]),
+    db.rows('select * from event_tasks where event_id = $1 order by position, created_at', [e.id]),
+    eventFeatures(e.id),
+  ]);
+  const stages = allStages.filter((s) => String(s.source).startsWith('checklist') === isList);
+  const mine = new Set(stages.map((s) => s.id));
+  const allTasks = everyTask.filter((t) => mine.has(t.stage_id));
+  // A task tied to a module that is switched off for this event is hidden (and not counted) until the module is back on.
+  const tasks = allTasks.filter((t) => taskVisible(t, features));
+  const hidden = allTasks.length - tasks.length;
+  const moduleChoices = FEATURES.filter((f) => ['itinerary', 'travel', 'hotel_flight', 'cab', 'budget', 'guest_list', 'documents', 'support', 'feedback', 'polls', 'wall'].includes(f.key));
+  const byStage = (id) => tasks.filter((t) => t.stage_id === id);
+  const total = tasks.length;
+  const done = tasks.filter((t) => t.done).length;
+  const current = stages.find((s) => byStage(s.id).some((t) => !t.done)) || null;
+  const today = new Date().toISOString().slice(0, 10);
+  const overdue = tasks.filter((t) => !t.done && t.due_on && day(t.due_on) < today).length;
+  const dueSoon = tasks.filter((t) => !t.done && t.due_on && day(t.due_on) >= today && day(t.due_on) <= new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10)).length;
+  const counts = TASK_STATUS.map(([k, label]) => [k, label, tasks.filter((t) => t.status === k).length]).filter(([, , n]) => n > 0);
+
+  return (
+    <EventFrame event={e} tab={mode} sp={sp}>
+      {stages.length === 0 ? (
+        <div className="card empty-plan">
+          {isList ? (
+            <>
+              <h2>Start your checklist</h2>
+              <p className="muted">The event-flow list from the manager&apos;s sheet: what to do before the event, on the event day and after the event (registration, follow-ups, what to bring and set up, thank-you and reports). Start from it and change anything.</p>
+              <div className="row"><form action={A.addEventFlow}><Hid eventId={e.id} tab={mode} /><button>Start the checklist</button></form></div>
+            </>
+          ) : (
+            <>
+              <h2>Start your plan</h2>
+              <p className="muted">Stages (Plan, Promote, Run, Wrap up) with tasks in each, with a status, a date and who manages each task. Start from the standard plan and change anything.</p>
+              <div className="row"><form action={A.startStandardPlan}><Hid eventId={e.id} tab={mode} /><button>Use the standard plan</button></form></div>
+            </>
+          )}
+        </div>
+      ) : (
+        <>
+          <div className="plan-top">
+            <div>
+              <div className="plan-count"><b>{done}</b> of {total} tasks done{canTemplate && !isList ? <a href="#save-template" className="small tpl-link">Save as template</a> : null}</div>
+              <div className="prog wide"><i style={{ width: `${total ? Math.round((done * 100) / total) : 0}%` }} /></div>
+              <div className="chips">{overdue ? <span className="chip st-late">Overdue {overdue}</span> : null}{dueSoon ? <span className="chip st-soon">Due in 7 days {dueSoon}</span> : null}{counts.map(([k, label, n]) => <span key={k} className={`chip st-${k}`}>{label} {n}</span>)}</div>
+              {hidden ? <div className="muted small" style={{ marginTop: 6 }}>{hidden} {hidden === 1 ? 'task is' : 'tasks are'} hidden because {hidden === 1 ? 'its module is' : 'their modules are'} switched off in Setup.</div> : null}
+              <div className="legend muted small">{TASK_STATUS.map(([k, label]) => <span key={k} className={`st-${k}`}><StatusIcon value={k} size={14} />{label}</span>)}</div>
+            </div>
+            <ol className="steps">
+              {stages.map((s, i) => {
+                const ts = byStage(s.id);
+                const d = ts.filter((t) => t.done).length;
+                const complete = ts.length > 0 && d === ts.length;
+                return (
+                  <li key={s.id} className={complete ? 'done' : current?.id === s.id ? 'now' : ''}>
+                    <span className="dotn">{complete ? '✓' : i + 1}</span>
+                    <b>{s.name}</b>
+                    <small>{d}/{ts.length}{s.due_on ? ` · ${pretty(s.due_on)}` : ''}</small>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+
+          {stages.map((s, i) => {
+            const ts = byStage(s.id);
+            const d = ts.filter((t) => t.done).length;
+            const fid = `st-${s.id}`;
+            return (
+              <section key={s.id} className="card stage">
+                <div className="stage-head">
+                  <span className="dotn big">{i + 1}</span>
+                  <div className="stage-fields">
+                    <input form={fid} name="name" defaultValue={s.name} className="stage-name" aria-label="Stage name" />
+                    <input form={fid} name="description" defaultValue={s.description} placeholder="What this stage is for" aria-label="Description" />
+                  </div>
+                  <IconSelect kind="prio" form={fid} name="priority" defaultValue={s.priority} options={PRIORITIES} label="Priority" />
+                  <DateSelect form={fid} name="due_on" defaultValue={day(s.due_on)} label="Stage due date" />
+                  <input form={fid} name="position" type="number" defaultValue={s.position} aria-label="Order" className="w-num" title="Order" />
+                  <form id={fid} action={A.updateStage}><Hid eventId={e.id} tab={mode} id={s.id} /><button className="small ib" aria-label="Save stage" title="Save stage"><Save /></button></form>
+                  <form action={A.deleteStage}><Hid eventId={e.id} tab={mode} id={s.id} /><button className="small danger ib" aria-label="Remove stage" title="Remove stage" data-confirm="The stage and every task inside it are deleted." data-confirm-label="Remove stage"><Trash /></button></form>
+                </div>
+                <div className="stage-prog"><div className="prog"><i style={{ width: `${ts.length ? Math.round((d * 100) / ts.length) : 0}%` }} /></div><span className="muted small">{d} of {ts.length} done</span></div>
+
+                {ts.map((t) => {
+                  const tf = `t-${t.id}`;
+                  const late = !t.done && t.due_on && day(t.due_on) < today;
+                  return (
+                    <div key={t.id} className={`task${t.done ? ' is-done' : ''}`}>
+                      <form action={A.toggleTask}><Hid eventId={e.id} tab={mode} id={t.id} /><button className={`check${t.done ? ' on' : ''}`} aria-label={t.done ? 'Mark as not done' : 'Mark as done'}>{t.done ? '✓' : ''}</button></form>
+                      <input form={tf} name="title" defaultValue={t.title} className="task-title" aria-label="Task" />
+                      <IconSelect kind="status" form={tf} name="status" defaultValue={t.status} options={TASK_STATUS} label="Status" />
+                      <span className="dep" title={t.depends_on ? `Depends on: ${t.depends_on}` : 'Depends on (client, vendor...)'}><LinkIcon /><input form={tf} name="depends_on" defaultValue={t.depends_on} aria-label="Depends on" className="task-dep" /></span>
+                      <span className="dep who-in" title="Managed by (a person or a team)"><Person /><input form={tf} name="owner" defaultValue={t.owner} aria-label="Managed by" placeholder="Managed by" className="task-dep" /></span>
+                      <DateSelect form={tf} name="due_on" defaultValue={day(t.due_on)} late={!!late} />
+                      <form id={tf} action={A.updateTask}><Hid eventId={e.id} tab={mode} id={t.id} /><button className="small secondary ib" aria-label="Save task" title="Save task"><Save /></button></form>
+                      <form action={A.deleteTask}><Hid eventId={e.id} tab={mode} id={t.id} /><button className="small danger ib" aria-label="Remove task" title="Remove task"><Trash /></button></form>
+                      <div className="task-meta">
+                        <label>Group<input form={tf} name="grp" defaultValue={t.grp} placeholder="e.g. Registration" aria-label="Group" /></label>
+                        <label>Shown when<select form={tf} name="module" defaultValue={t.module} aria-label="Shown when module is on"><option value="">Always</option>{moduleChoices.map((f) => <option key={f.key} value={f.key}>{f.label} is on</option>)}</select></label>
+                      </div>
+                    </div>
+                  );
+                })}
+
+                <form action={A.addTask} className="task add">
+                  <Hid eventId={e.id} tab={mode} extra={{ stage_id: s.id }} />
+                  <span className="check ghost">+</span>
+                  <input name="title" placeholder="Add a task" aria-label="New task" required className="task-title" />
+                  <span className="dep" title="Depends on (client, vendor...)"><LinkIcon /><input name="depends_on" aria-label="Depends on" className="task-dep" /></span>
+                  <span className="dep who-in" title="Managed by (a person or a team)"><Person /><input name="owner" aria-label="Managed by" placeholder="Managed by" className="task-dep" /></span>
+                  <DateSelect name="due_on" defaultValue="" />
+                  <button className="small ib" aria-label="Add task" title="Add task"><Plus /></button>
+                  <div className="task-meta">
+                    <label>Group<input name="grp" placeholder="e.g. Registration" aria-label="Group" /></label>
+                    <label>Shown when<select name="module" defaultValue="" aria-label="Shown when module is on"><option value="">Always</option>{moduleChoices.map((f) => <option key={f.key} value={f.key}>{f.label} is on</option>)}</select></label>
+                  </div>
+                </form>
+              </section>
+            );
+          })}
+        </>
+      )}
+
+      <form action={A.addStage} className="card">
+        <h2>{isList ? 'Add a section to the checklist' : 'Add a stage'}</h2>
+        <Hid eventId={e.id} tab={mode} />
+        <div className="form-grid">
+          <div><label htmlFor="g_name">{isList ? 'Section name' : 'Stage name'}</label><input id="g_name" name="name" required placeholder="e.g. Sponsors" /></div>
+          <div><label htmlFor="g_desc">What it is for</label><input id="g_desc" name="description" /></div>
+          <div><label htmlFor="g_prio">Priority</label><select id="g_prio" name="priority" defaultValue="2">{PRIORITIES.map(([n, l]) => <option key={n} value={n}>{l}</option>)}</select></div>
+          <div><label htmlFor="g_due">Due</label><input id="g_due" name="due_on" type="date" /></div>
+        </div>
+        <button>{isList ? 'Add section' : 'Add stage'}</button>
+      </form>
+
+      {canTemplate && !isList && stages.length > 0 ? <div id="save-template"><TemplateCard event={e} tab={mode} /></div> : null}
+    </EventFrame>
+  );
+}

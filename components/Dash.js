@@ -8,9 +8,9 @@ import { logout } from '@/app/actions/auth.js';
 
 function Item({ href, icon, label, active, id, badge, sub }) {
   return (
-    <Link href={href} className={`nav${sub ? ' sub' : ''}${active === id ? ' act' : ''}`}>
+    <Link href={href} title={label} className={`nav${sub ? ' sub' : ''}${active === id ? ' act' : ''}`}>
       {sub ? null : <span className="ic">{icon}</span>}
-      {label}
+      <span className="lbl">{label}</span>
       {badge ? <span className="n">{badge}</span> : null}
     </Link>
   );
@@ -30,6 +30,8 @@ export default async function Dash({ active, children }) {
   const isVendor = vendorScope === 'all' || vendorScope.length > 0;
   const clientScope = !isAdmin && !isStaff && !isAttendee && perms.has('report.view') ? await eventScope(user.id, 'report.view') : [];
   const isClient = clientScope === 'all' || clientScope.length > 0;
+  const receptionScope = !isAdmin && !isStaff && !isAttendee && perms.has('reception.desk') ? await eventScope(user.id, 'reception.desk') : [];
+  const isReception = receptionScope === 'all' || receptionScope.length > 0;
 
   let events = [];
   if (isAdmin) events = await db.rows('select slug, title, status from events order by starts_at nulls last');
@@ -45,6 +47,10 @@ export default async function Dash({ active, children }) {
     events = vendorScope === 'all'
       ? await db.rows('select slug, title, status from events order by starts_at nulls last')
       : await db.rows('select slug, title, status from events where id = any($1::uuid[]) order by starts_at nulls last', [vendorScope]);
+  if (isReception)
+    events = receptionScope === 'all'
+      ? await db.rows('select slug, title, status from events order by starts_at nulls last')
+      : await db.rows('select slug, title, status from events where id = any($1::uuid[]) order by starts_at nulls last', [receptionScope]);
   if (isClient)
     events = clientScope === 'all'
       ? await db.rows('select slug, title, status from events order by starts_at nulls last')
@@ -54,7 +60,7 @@ export default async function Dash({ active, children }) {
   const initials = (user.full_name || user.email).split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
 
   // Inside an event, keep the Events item of the sidebar highlighted.
-  const cur = String(active || '').startsWith('event:') ? (isAdmin ? 'events' : isStaff ? 'staff' : isAttendee ? 'portal' : isVendor ? 'vendor' : 'client') : active;
+  const cur = String(active || '').startsWith('event:') ? (isAdmin ? 'events' : isStaff ? 'staff' : isAttendee ? 'portal' : isVendor ? 'vendor' : isReception ? 'reception' : 'client') : active;
 
   return (
     <div className="app">
@@ -66,6 +72,7 @@ export default async function Dash({ active, children }) {
             <div className="sec">Run</div>
             <Item href="/admin" icon="◈" label="Overview" id="overview" active={cur} />
             <Item href="/admin/events" icon="▤" label="Events" id="events" active={cur} badge={events.length || null} />
+            {perms.has('budget.view') ? <Item href="/admin/budget" icon="₹" label="Budget & quotes" id="budget" active={cur} /> : null}
             {perms.has('database.view') ? <Item href="/admin/database" icon="▦" label="Database" id="database" active={cur} /> : null}
           </>
         ) : null}
@@ -85,6 +92,12 @@ export default async function Dash({ active, children }) {
           <>
             <div className="sec">Your events</div>
             <Item href="/client" icon="◈" label="Events" id="client" active={cur} />
+          </>
+        ) : null}
+        {isReception ? (
+          <>
+            <div className="sec">Event day</div>
+            <Item href="/reception" icon="✓" label="Reception desk" id="reception" active={cur} />
           </>
         ) : null}
         {isVendor ? (
@@ -109,7 +122,7 @@ export default async function Dash({ active, children }) {
 
         <div className="me">
           <div className="av">{initials}</div>
-          <div>{user.full_name || user.email}<small>{roleName}</small></div>
+          <div className="me-name">{user.full_name || user.email}<small>{roleName}</small></div>
           <form action={logout}><button className="linkbtn">Log out</button></form>
         </div>
       </aside>

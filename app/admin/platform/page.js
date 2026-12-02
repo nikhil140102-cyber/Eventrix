@@ -86,19 +86,19 @@ export default async function PlatformPage({ searchParams }) {
             <tr><td className="muted">Document key</td><td>{process.env.DOCUMENTS_KEY ? 'Own key (DOCUMENTS_KEY)' : 'Derived from AUTH_SECRET'}</td></tr>
             <tr><td className="muted">Web address</td><td>{process.env.APP_URL || 'http://localhost:3000 (default)'}</td></tr>
           </tbody></table>
-          <form action={purgeDocumentsNow} style={{ marginTop: 12 }}><button className="secondary small" style={{ marginTop: 0 }}>Delete expired documents now</button></form>
+          <form action={purgeDocumentsNow} style={{ marginTop: 12 }}><button className="secondary small" style={{ marginTop: 0 }} data-confirm="Every ID document past the retention period is deleted for good." data-confirm-label="Delete them" data-confirm-title="Delete expired documents now?">Delete expired documents now</button></form>
         </div>
       </div>
 
       <form action={createTestLogins} className="card">
         <h2>Test logins</h2>
-        <p className="muted small">Make three logins to see the app the way other people do: an <b>Event manager</b>, a <b>Client</b> (view only) and a <b>Cab / hotel vendor</b>. The client and vendor see only the event you choose. Open a private window to try each one. Running this again resets their password. When you are done, deactivate them on the Users screen.</p>
+        <p className="muted small">Make four logins to see the app the way other people do: an <b>Event manager</b>, a <b>Client</b> (view only) a <b>Cab / hotel vendor</b> and a <b>Reception desk</b>. The client, vendor and reception see only the event you choose. Open a private window to try each one. Running this again resets their password. When you are done, deactivate them on the Users screen.</p>
         <div className="form-grid">
           <div><label htmlFor="tl_event">Event</label><select id="tl_event" name="event_id" required defaultValue="">
             <option value="" disabled>Choose an event</option>
             {events.map((e) => <option key={e.id} value={e.id}>{e.title}</option>)}
           </select></div>
-          <div><label htmlFor="tl_pw">Password for all three (10+ characters)</label><input id="tl_pw" name="test_password" type="password" minLength={10} required autoComplete="new-password" /></div>
+          <div><label htmlFor="tl_pw">Password for all four (10+ characters)</label><input id="tl_pw" name="test_password" type="password" minLength={10} required autoComplete="new-password" /></div>
         </div>
         <button>Create the test logins</button>
       </form>

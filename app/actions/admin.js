@@ -23,7 +23,7 @@ import { KINDS, FEATURE_KEYS, presetFor, writeFeatures, kindOtherFrom } from '@/
 const VISIBILITY = ['hidden', 'names', 'names_company'];
 const EVENT_STATUS = ['draft', 'open', 'closed', 'archived'];
 const REG_STATUS = ['pending', 'confirmed', 'waitlisted', 'cancelled', 'attended', 'rejected'];
-const TABS = ['registrations', 'guests', 'hosts', 'contacts', 'polls', 'feedback', 'plan', 'email', 'setup', 'itinerary', 'travel', 'hotel', 'cab', 'budget', 'documents'];
+const TABS = ['registrations', 'guests', 'hosts', 'contacts', 'polls', 'feedback', 'plan', 'checklist', 'email', 'setup', 'itinerary', 'travel', 'hotel', 'cab', 'budget', 'documents'];
 
 async function eventById(id) {
   if (!isUuid(id)) redirect('/forbidden');
@@ -310,6 +310,25 @@ export async function resendLogin(formData) {
   if (!target) redirect(back(e, formData, { error: 'That person is not registered for this event.' }));
   await issueTemporaryLogin(target, 'login_reset');
   await audit(db, actor.id, 'user.login_resent', 'user', target.id, { by: 'admin', event: e.slug });
+  redirect(back(e, formData, { notice: `A new temporary login was emailed to ${target.email}.` }));
+}
+
+// Guests tab: send a new temporary login to a guest who is selected for the event (confirmed or attended).
+export async function resendGuestLogin(formData) {
+  const e = await eventById(str(formData, 'event_id'));
+  const actor = await guard('registration.resend_login', e.id);
+  const id = str(formData, 'id');
+  if (!isUuid(id)) redirect(back(e, formData, { error: 'Guest not found.' }));
+  const target = await db.one(
+    `select u.id, u.email, u.full_name from guests g
+       join registrations r on r.id = g.registration_id and r.event_id = g.event_id
+       join users u on u.id = r.user_id
+      where g.id = $1 and g.event_id = $2 and g.status in ('confirmed','attended') and r.status in ('confirmed','attended') and u.status <> 'disabled'`,
+    [id, e.id]
+  );
+  if (!target) redirect(back(e, formData, { error: 'Only guests who are selected for this event, and have a registration, can be emailed a login.' }));
+  await issueTemporaryLogin(target, 'login_reset');
+  await audit(db, actor.id, 'user.login_resent', 'user', target.id, { by: 'admin', event: e.slug, from: 'guests' });
   redirect(back(e, formData, { notice: `A new temporary login was emailed to ${target.email}.` }));
 }
 
@@ -698,9 +717,10 @@ export async function deleteRole(formData) {
 async function planEvent(formData) {
   const e = await eventById(str(formData, 'event_id'));
   await guard('plan.manage', e.id);
+  e.planTab = str(formData, 'tab') === 'checklist' ? 'checklist' : 'plan'; // which of the two tabs the form was on
   return e;
 }
-const planBack = (e, p = {}) => url(`/admin/events/${e.slug}/plan`, p);
+const planBack = (e, p = {}) => url(`/admin/events/${e.slug}/${e.planTab || 'plan'}`, p);
 const priorityOf = (v) => ([1, 2, 3, 4].includes(Number(v)) ? Number(v) : 2);
 const dateOrNull = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
 
@@ -714,9 +734,9 @@ export async function startStandardPlan(formData) {
 export async function addEventFlow(formData) {
   const e = await planEvent(formData);
   const has = await db.one(`select 1 as x from event_stages where event_id = $1 and source like 'checklist_%' limit 1`, [e.id]);
-  if (has) redirect(planBack(e, { error: 'The before, event day and after stages are already in this plan.' }));
+  if (has) redirect(planBack(e, { error: 'The checklist already has its before, event day and after stages.' }));
   const n = await writeChecklist(db, e.id, EXCEL_TEMPLATE.checklist);
-  redirect(planBack(e, { notice: `Added the before-event, event-day and after-event stages (${n} tasks). Edit anything you like.` }));
+  redirect(planBack(e, { notice: `Checklist started: before the event, event day and after the event (${n} tasks). Edit anything you like.` }));
 }
 
 export async function addStage(formData) {
@@ -724,9 +744,9 @@ export async function addStage(formData) {
   const name = str(formData, 'name');
   if (!name) redirect(planBack(e, { error: 'Please name the stage.' }));
   await db.query(
-    `insert into event_stages (event_id, name, description, due_on, position, priority)
-     values ($1,$2,$3,$4::date,(select coalesce(max(position),0)+1 from event_stages where event_id=$1),$5)`,
-    [e.id, name, str(formData, 'description'), dateOrNull(str(formData, 'due_on')), priorityOf(str(formData, 'priority'))]
+    `insert into event_stages (event_id, name, description, due_on, position, priority, source)
+     values ($1,$2,$3,$4::date,(select coalesce(max(position),0)+1 from event_stages where event_id=$1),$5,$6)`,
+    [e.id, name, str(formData, 'description'), dateOrNull(str(formData, 'due_on')), priorityOf(str(formData, 'priority')), e.planTab === 'checklist' ? 'checklist_extra' : '']
   );
   redirect(planBack(e, { notice: 'Stage added.' }));
 }

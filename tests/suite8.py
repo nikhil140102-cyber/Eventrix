@@ -28,17 +28,19 @@ T('Excel template is offered', bool(m)); tid=m.group(1) if m else ''
 r=mk('Excel Event', template_id=tid); T('event from Excel template', '/admin/events/excel-event/plan' in loc(r), loc(r))
 pl=ad.get('/admin/events/excel-event/plan').text
 nst=len(re.findall(r'aria-label="Stage due date"',pl)); ntask=len(re.findall(r'aria-label="Depends on"',pl))-nst*0
-T('26 stages (23 + before / event day / after)', nst==26, nst)
-T('about 265 tasks (170 + the 93 event-flow tasks)', 250<=len(re.findall(r'name="status"',pl))<=290, len(re.findall(r'name="status"',pl)))
+T('23 plan stages', nst==23, nst)
+T('about 170 plan tasks (the 93 event-flow tasks are in the Checklist tab)', 150<=len(re.findall(r'name="status"',pl))<=190, len(re.findall(r'name="status"',pl)))
 T('priority + status selects', 'Priority 1' in pl and 'Work in progress' in pl and 'Not required' in pl)
 T('dependencies carried', 'value="Vanshaj/Kannha"' in pl and 'value="Calling Team"' in pl)
 T('typos fixed in template', 'Singed' not in pl and 'Liqour' not in pl)
 first=re.findall(r'aria-label="Stage due date"[^>]*value="(\d{4}-\d{2}-\d{2})"',pl)[:1]
 T('stage dates follow the event date (45 days before 10 Oct)', first==['2027-08-26'], first)
-T('before / event day / after are stages of the plan', 'Before the event' in pl and 'Event day' in pl and 'After the event' in pl)
-T('event-flow tasks carry their group and manager', 'value="Registration"' in pl)
-T('no standalone add-the-stages card once they exist', 'Add the before / event day / after stages' not in pl)
-ckr=ad.get('/admin/events/excel-event/checklist'); T('old checklist address goes to the plan', ckr.status_code in (302,307) and ckr.headers.get('location','').endswith('/admin/events/excel-event/plan'), ckr.headers.get('location'))
+T('plan tab has no before / event day / after stages', 'Before the event' not in pl and 'After the event' not in pl)
+cl=ad.get('/admin/events/excel-event/checklist'); T('checklist tab opens', cl.status_code==200, cl.status_code); cl=cl.text
+T('checklist holds before / event day / after', all(x in cl for x in ['Before the event','Event day','After the event']) and len(re.findall(r'aria-label="Stage due date"',cl))==3)
+T('about 93 checklist tasks', 85<=len(re.findall(r'name="status"',cl))<=100, len(re.findall(r'name="status"',cl)))
+T('checklist tasks carry their group', 'value="Registration"' in cl)
+T('checklist tab has no template card', 'Save this plan as a template' not in cl)
 
 # ---- task tracker
 first_task=re.search(r'<input form="(t-[0-9a-f-]+)" name="title" value="([^"]+)"',pl)
@@ -75,15 +77,18 @@ T('new task shows dependency', 'value="Vendor"' in ad.get('/admin/events/excel-e
 r=st.get('/admin/events/excel-event/plan'); T('staff cannot open plan', r.status_code in (302,307,403) or 'forbidden' in r.headers.get('location',''), r.status_code)
 
 # ---- event-flow stages and task fields on a bare event
-r=mk('Bare Event'); T('bare event created', '/admin/events/bare-event/plan' in loc(r))
+r=mk('Bare Event', kind='mice'); T('bare event created', '/admin/events/bare-event/plan' in loc(r))
 PB='/admin/events/bare-event/plan'
 bt=ad.get(PB).text
-T('plan offers the event-flow stages', 'Add the before / event day / after stages' in bt and 'Before the event' not in bt)
-flow=[x for x in ad.forms(PB) if 'Add the stages' in x[2]][0]
-r=send(ad,PB,flow,{}); T('event-flow stages load', '(93 tasks)' in loc(r), loc(r))
-r=send(ad,PB,flow,{}); T('loading twice refused', 'already in this plan' in loc(r), loc(r))
-bt=ad.get(PB).text
-T('stages now in the plan', all(x in bt for x in ['Before the event','Event day','After the event']) and 'Add the before / event day / after stages' not in bt)
+CB='/admin/events/bare-event/checklist'
+ct=ad.get(CB).text
+T('empty checklist offers to start', 'Start your checklist' in ct and 'Before the event' not in ct)
+flow=[x for x in ad.forms(CB) if 'Start the checklist' in x[2]][0]
+r=send(ad,CB,flow,{}); T('checklist starts with the event-flow items', '(93 tasks)' in loc(r) and '/checklist' in loc(r), loc(r))
+r=send(ad,CB,flow,{}) if [x for x in ad.forms(CB) if 'Start the checklist' in x[2]] else None
+ct=ad.get(CB).text
+T('checklist stages are there, not in the plan', all(x in ct for x in ['Before the event','Event day','After the event']) and 'Before the event' not in ad.get(PB).text)
+T('starting again is not offered', 'Start the checklist' not in ct)
 af=[x for x in ad.forms(PB) if 'stage_id' in x[1] and 'grp' in x[1]][0]
 T('add-task form has group, managed by and module', all(k in af[1] for k in ('owner','grp','module','depends_on')), af[1])
 r=send(ad,PB,af,{'title':'Test the microphone','grp':'Venue','owner':'Sana'}); T('add task with group and manager', 'Task added' in loc(r), loc(r))
@@ -113,9 +118,10 @@ pg=ad.get('/admin/events').text
 m=re.search(r'<option value="([0-9a-f-]{36})"[^>]*>My tracker plan',pg); T('listed under Start from', bool(m))
 r=mk('From My Plan', template_id=m.group(1), starts_at='2028-03-01T10:00')
 p2=ad.get('/admin/events/from-my-plan/plan').text
-T('same stages', len(re.findall(r'aria-label="Stage due date"',p2))==26, len(re.findall(r'aria-label="Stage due date"',p2)))
+T('same stages', len(re.findall(r'aria-label="Stage due date"',p2))==23, len(re.findall(r'aria-label="Stage due date"',p2)))
 T('priority + dependency kept', 'value="Vendor"' in p2 and 'Vanshaj/Kannha' in p2)
-T('event-flow stages and tasks kept', len(re.findall(r'aria-label="Task"',p2))==len(re.findall(r'aria-label="Task"',ad.get('/admin/events/excel-event/plan').text)) and 'Before the event' in p2 and 'value="Registration"' in p2)
+c2=ad.get('/admin/events/from-my-plan/checklist').text
+T('checklist kept in the template', len(re.findall(r'aria-label="Task"',c2))==len(re.findall(r'aria-label="Task"',ad.get('/admin/events/excel-event/checklist').text)) and 'Before the event' in c2 and 'value="Registration"' in c2)
 tf=ad.find('/admin/events/excel-event/plan',['template_name'])
 r=st.s.post(B+'/admin/events/excel-event/plan',files={tf[0]:(None,''),**{k:(None,v) for k,v in {**tf[1],'template_name':'Hack'}.items()}},allow_redirects=False)
 T('staff cannot save templates', 'Hack' not in ad.get('/admin/events').text)
@@ -123,15 +129,16 @@ T('staff cannot save templates', 'Hack' not in ad.get('/admin/events').text)
 # ---- guests
 g0=ad.get('/admin/events/demo-summit-2027/guests').text
 T('guest stats row', all(x in g0 for x in ['Attended','Not attended','Using a cab','Companies','Hosts arrived','Guests arrived']))
-T('new guest columns', all(x in g0 for x in ['Designation','Invited by','Reason if not attended','Cab pickup list']))
+T('new guest columns', all(x in g0 for x in ['Designation','Invited by','Reason if not attended']) and 'Cab pickup list' not in g0)
 gf=[x for x in ad.forms('/admin/events/demo-summit-2027/guests') if 'invited_by' in x[1] and 'id' not in x[1]][0]
 T('add-guest form has the new fields', gf is not None and 'side' in gf[1])
 payload={'full_name':'Cab Rider','email':'cab.rider@example.test','phone':'+91 90000 11111','company':'Zeta Corp','designation':'CTO','invited_by':'Kannha','side':'guest','status':'confirmed','needs_cab':'on'}
 r=send(ad,'/admin/events/demo-summit-2027/guests',gf,payload); T('guest with extras added', 'Guest added' in loc(r), loc(r))
 g1=ad.get('/admin/events/demo-summit-2027/guests').text
-T('cab list shows the rider', 'Cab Rider' in g1 and '4 guests need' in g1, re.findall(r'\d+ guests? needs?',g1))
-cf=[x for x in ad.forms('/admin/events/demo-summit-2027/guests') if 'pickup_address' in x[1]][0]
-r=send(ad,'/admin/events/demo-summit-2027/guests',cf,{'pickup_address':'12 Park Street','drop_address':'Taj Hotel','cab_remarks':'Early pickup'}); T('cab details saved', 'Cab details saved' in loc(r))
+cabp=ad.get('/admin/events/demo-summit-2027/cab').text
+T('cab list (Cab tab) shows the rider', 'Cab Rider' in cabp and '4 guests need' in cabp, re.findall(r'\d+ guests? needs?',cabp))
+cf=[x for x in ad.forms('/admin/events/demo-summit-2027/cab') if 'pickup_address' in x[1] and x[1].get('phone')=='+91 90000 11111'][0]
+r=send(ad,'/admin/events/demo-summit-2027/cab',cf,{'pickup_address':'12 Park Street','drop_address':'Taj Hotel','cab_remarks':'Early pickup'}); T('cab details saved', 'notice' in loc(r) and 'cab' in loc(r), loc(r))
 csv=ad.get('/admin/events/demo-summit-2027/cab-list'); T('cab list CSV', csv.status_code==200 and 'Cab Rider' in csv.text and '12 Park Street' in csv.text and 'Taj Hotel' in csv.text and 'Early pickup' in csv.text, csv.text[:200])
 T('cab CSV only lists cab guests (3 demo riders + the new one)', csv.text.count('\n')==4 and 'Imp Two' not in csv.text, csv.text)
 T('attendee cannot download cab list', at.get('/admin/events/demo-summit-2027/cab-list').status_code in (401,403,302,307))
@@ -152,10 +159,10 @@ T('import accepted', 'import=' in loc(r), loc(r))
 g3=ad.get('/admin/events/demo-summit-2027/guests').text+ad.get('/admin/events/demo-summit-2027/hosts').text
 T('imported guests present', 'Imp One' in g3 and 'Imp Two' in g3)
 T('Yes/No arrival mapped', re.search(r'<option value="attended" selected',g3) is not None)
-T('Host type and cab imported', 'Dadar' in g3 and 'Busy' in g3)
+T('Host type and cab imported', 'Dadar' in g3+ad.get('/admin/events/demo-summit-2027/cab').text and 'Busy' in g3+ad.get('/admin/events/demo-summit-2027/cab').text)
 # ---- plan tasks: status, Managed by, group
 dt=ad.get(PB).text
-T('status select + legend on the plan', dt.count('aria-label="Status"')>=40 and 'Work in progress' in dt and 'Not required' in dt)
+T('status select + legend on the plan', dt.count('aria-label="Status"')>=15 and 'Work in progress' in dt and 'Not required' in dt)
 sf=[x for x in ad.forms(PB) if x[1].get('title')=='Test both microphones'][0]
 T('row form keeps group and manager', sf[1].get('grp')=='Venue' and sf[1].get('owner')=='Sana S', sf[1])
 before=cnt(dt)[0]
@@ -173,7 +180,7 @@ af=[x for x in ad.forms(PB) if 'stage_id' in x[1] and 'grp' in x[1]][0]
 b2=cnt(ad.get(PB).text)[0]
 r=send(ad,PB,af,{'title':'Pre-done thing','owner':'Ravi'}); T('add with manager', 'Task added' in loc(r))
 T('bad module tag ignored', True)
-r=send(ad,PB,af,{'title':'Tagged task','module':'cab'}); T('add a task tied to a module', 'Task added' in loc(r))
+r=send(ad,PB,af,{'title':'Tagged task','module':'wall'}); T('add a task tied to a module', 'Task added' in loc(r))
 T('tagged task hidden while its module is off', 'Tagged task' not in ad.get(PB).text and 'hidden because' in ad.get(PB).text)
 # ---- Hosts tab
 H='/admin/events/demo-summit-2027/hosts'
