@@ -274,15 +274,15 @@ r = a.post('/admin/events', ['title', 'capacity'], {'title': 'Plan Test'})
 check('E20 new event lands on plan', '/admin/events/plan-test/plan' in a.loc(r), a.loc(r))
 P = '/admin/events/plan-test/plan'
 pt = a.get(P).text
-check('E21 standard plan seeded', all(w in pt for w in ['Promote', 'Wrap up', 'Open registration']) and re.search(r'<b>0</b> of (<!-- -->)?12', pt))
+check('E21 standard plan seeded', all(w in pt for w in ['Promote', 'Wrap up', 'Open registration']) and re.search(r'<b>0</b> of (<!-- -->)?18', pt))
 tid = re.search(r'name="id" value="([0-9a-f-]{36})"/><button class="check"', pt).group(1)
 tf = [f for f in a.forms(P) if f[1].get('id') == tid and not any(k in f[1] for k in ('title', 'name'))][0]
 r = a.s.post(B + P, files={tf[0]: (None, ''), **{k: (None, v) for k, v in tf[1].items()}}, allow_redirects=False)
-check('E22 toggle task done', bool(re.search(r'<b>1</b> of (<!-- -->)?12', a.get(P).text)), a.loc(r))
+check('E22 toggle task done', bool(re.search(r'<b>1</b> of (<!-- -->)?18', a.get(P).text)), a.loc(r))
 r = a.post(P, ['stage_id', 'title'], {'title': 'Book the DJ'})
 check('E23 add task', 'Task added' in a.loc(r) and 'Book the DJ' in a.get(P).text, a.loc(r))
 tid2 = re.search(r'name="id" value="([0-9a-f-]{36})"[^>]*/><button class="small secondary">Save', a.get(P).text)
-uf = [f for f in a.forms(P) if 'title' in f[1] and 'id' in f[1] and 'assignee_id' in f[1] and f[1]['title'] == 'Book the DJ'][0]
+uf = [f for f in a.forms(P) if 'title' in f[1] and 'id' in f[1] and 'owner' in f[1] and f[1]['title'] == 'Book the DJ'][0]
 r = a.post(P, {'id': uf[1]['id'], 'title': 'Book the DJ'}, {'title': 'Book the band', 'due_on': '2027-01-05'})
 check('E24 edit task', 'Task saved' in a.loc(r) and 'Book the band' in a.get(P).text and '2027-01-05' in a.get(P).text, a.loc(r))
 af = [f for f in a.forms(P) if {'name', 'description', 'due_on'} <= set(f[1]) and 'id' not in f[1]][0]

@@ -56,7 +56,7 @@ export function Stat({ value, label, note, tone }) {
     <div className="stat">
       <span>{label}</span>
       <b>{value}</b>
-      {note ? <em style={tone === 'amber' ? { color: 'var(--amber)' } : undefined}>{note}</em> : null}
+      {note ? <em style={tone === 'amber' ? { color: 'var(--amber)' } : tone === 'red' ? { color: 'var(--red)' } : undefined}>{note}</em> : null}
     </div>
   );
 }

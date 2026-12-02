@@ -3,7 +3,7 @@ import Dash from '@/components/Dash.js';
 import { Alert, Badge, PageHead, Stat } from '@/components/ui.js';
 import { inviteUser } from '@/app/actions/admin.js';
 import { purgeDocumentsNow } from '@/app/actions/documents.js';
-import { savePlatformSettings } from '@/app/actions/platform.js';
+import { savePlatformSettings, createTestLogins } from '@/app/actions/platform.js';
 import { guard } from '@/lib/guard.js';
 import { db, getDb } from '@/lib/db.js';
 import { fmt } from '@/lib/format.js';
@@ -18,6 +18,7 @@ export default async function PlatformPage({ searchParams }) {
   const sp = await searchParams;
   await guard('platform.manage');
   await purgeExpiredDocuments();
+  const events = await db.rows('select id, title from events order by starts_at nulls last');
   const [settings, org, top, counts, mail, audits, conn] = await Promise.all([
     getSettings(),
     db.one('select id, name from organizations order by created_at limit 1'),
@@ -88,6 +89,19 @@ export default async function PlatformPage({ searchParams }) {
           <form action={purgeDocumentsNow} style={{ marginTop: 12 }}><button className="secondary small" style={{ marginTop: 0 }}>Delete expired documents now</button></form>
         </div>
       </div>
+
+      <form action={createTestLogins} className="card">
+        <h2>Test logins</h2>
+        <p className="muted small">Make three logins to see the app the way other people do: an <b>Event manager</b>, a <b>Client</b> (view only) and a <b>Cab / hotel vendor</b>. The client and vendor see only the event you choose. Open a private window to try each one. Running this again resets their password. When you are done, deactivate them on the Users screen.</p>
+        <div className="form-grid">
+          <div><label htmlFor="tl_event">Event</label><select id="tl_event" name="event_id" required defaultValue="">
+            <option value="" disabled>Choose an event</option>
+            {events.map((e) => <option key={e.id} value={e.id}>{e.title}</option>)}
+          </select></div>
+          <div><label htmlFor="tl_pw">Password for all three (10+ characters)</label><input id="tl_pw" name="test_password" type="password" minLength={10} required autoComplete="new-password" /></div>
+        </div>
+        <button>Create the test logins</button>
+      </form>
 
       <div className="card tight">
         <div className="toolbar"><b>Super Admins and Owners</b><span className="muted small">Only a Super Admin can add or change a Super Admin. Owners can change Owners. There must always be at least one Super Admin.</span></div>

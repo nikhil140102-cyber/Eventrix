@@ -13,16 +13,17 @@ import { registerAttendee } from '@/lib/registration.js';
 import { appUrl, sendEmail, sendTemplate } from '@/lib/mail.js';
 import { seedStandardPlan, TASK_STATUS, isFinished } from '@/lib/plan.js';
 import { formatFields, uniqueSlug } from '@/lib/eventfields.js';
-import { applyTemplate, cleanSettings } from '@/lib/templates.js';
+import { applyTemplate, cleanSettings, writeChecklist } from '@/lib/templates.js';
+import { EXCEL_TEMPLATE } from '@/lib/builtin-templates.js';
 import { PERMISSIONS, SYSTEM_ROLES, LOCKED_ROLES, SUPER_ONLY } from '@/lib/catalog.js';
-import { KINDS, presetFor, writeFeatures, kindOtherFrom } from '@/lib/features.js';
+import { KINDS, FEATURE_KEYS, presetFor, writeFeatures, kindOtherFrom } from '@/lib/features.js';
 
 // Every export in this file is callable from the browser, so each one checks its own permission.
 
 const VISIBILITY = ['hidden', 'names', 'names_company'];
 const EVENT_STATUS = ['draft', 'open', 'closed', 'archived'];
 const REG_STATUS = ['pending', 'confirmed', 'waitlisted', 'cancelled', 'attended', 'rejected'];
-const TABS = ['checklist', 'registrations', 'guests', 'hosts', 'contacts', 'polls', 'feedback', 'plan', 'email', 'setup', 'itinerary', 'travel', 'documents'];
+const TABS = ['registrations', 'guests', 'hosts', 'contacts', 'polls', 'feedback', 'plan', 'email', 'setup', 'itinerary', 'travel', 'hotel', 'cab', 'budget', 'documents'];
 
 async function eventById(id) {
   if (!isUuid(id)) redirect('/forbidden');
@@ -709,6 +710,15 @@ export async function startStandardPlan(formData) {
   redirect(planBack(e, made ? { notice: 'Standard plan added. Edit anything you like.' } : { error: 'This event already has a plan.' }));
 }
 
+// Adds the before / event day / after items from the manager's sheet as stages of the plan.
+export async function addEventFlow(formData) {
+  const e = await planEvent(formData);
+  const has = await db.one(`select 1 as x from event_stages where event_id = $1 and source like 'checklist_%' limit 1`, [e.id]);
+  if (has) redirect(planBack(e, { error: 'The before, event day and after stages are already in this plan.' }));
+  const n = await writeChecklist(db, e.id, EXCEL_TEMPLATE.checklist);
+  redirect(planBack(e, { notice: `Added the before-event, event-day and after-event stages (${n} tasks). Edit anything you like.` }));
+}
+
 export async function addStage(formData) {
   const e = await planEvent(formData);
   const name = str(formData, 'name');
@@ -739,6 +749,8 @@ export async function deleteStage(formData) {
   redirect(planBack(e, { notice: 'Stage removed with its tasks.' }));
 }
 
+const moduleOf = (v) => (FEATURE_KEYS.includes(v) ? v : '');
+
 export async function addTask(formData) {
   const e = await planEvent(formData);
   const stageId = str(formData, 'stage_id');
@@ -746,11 +758,10 @@ export async function addTask(formData) {
   if (!title) redirect(planBack(e, { error: 'Please enter a task.' }));
   const stage = isUuid(stageId) ? await db.one('select id from event_stages where id=$1 and event_id=$2', [stageId, e.id]) : null;
   if (!stage) redirect(planBack(e, { error: 'Choose a stage for the task.' }));
-  const who = str(formData, 'assignee_id');
   await db.query(
-    `insert into event_tasks (stage_id, event_id, title, assignee_id, due_on, position, depends_on)
-     values ($1,$2,$3,$4,$5::date,(select coalesce(max(position),0)+1 from event_tasks where stage_id=$1),$6)`,
-    [stage.id, e.id, title, isUuid(who) ? who : null, dateOrNull(str(formData, 'due_on')), str(formData, 'depends_on').slice(0, 80)]
+    `insert into event_tasks (stage_id, event_id, title, owner, due_on, position, depends_on, grp, module)
+     values ($1,$2,$3,$4,$5::date,(select coalesce(max(position),0)+1 from event_tasks where stage_id=$1),$6,$7,$8)`,
+    [stage.id, e.id, title.slice(0, 300), str(formData, 'owner').slice(0, 80), dateOrNull(str(formData, 'due_on')), str(formData, 'depends_on').slice(0, 80), str(formData, 'grp').slice(0, 80), moduleOf(str(formData, 'module'))]
   );
   redirect(planBack(e, { notice: 'Task added.' }));
 }
@@ -760,16 +771,15 @@ export async function updateTask(formData) {
   const id = str(formData, 'id');
   const title = str(formData, 'title');
   if (!isUuid(id) || !title) redirect(planBack(e, { error: 'A task needs a title.' }));
-  const who = str(formData, 'assignee_id');
   const asked = str(formData, 'status');
   const status = TASK_STATUS.some(([k]) => k === asked) ? asked : null;
   await db.query(
-    `update event_tasks set title=$3, assignee_id=$4, due_on=$5::date, depends_on=$6,
+    `update event_tasks set title=$3, owner=$4, due_on=$5::date, depends_on=$6, grp=$9, module=$10,
        status = coalesce($7::text, status),
        done = case when $7::text is null then done else $8::boolean end,
        done_at = case when $7::text is null then done_at when $8::boolean then coalesce(done_at, now()) else null end
      where id=$1 and event_id=$2`,
-    [id, e.id, title, isUuid(who) ? who : null, dateOrNull(str(formData, 'due_on')), str(formData, 'depends_on').slice(0, 80), status, status ? isFinished(status) : false]
+    [id, e.id, title.slice(0, 300), str(formData, 'owner').slice(0, 80), dateOrNull(str(formData, 'due_on')), str(formData, 'depends_on').slice(0, 80), status, status ? isFinished(status) : false, str(formData, 'grp').slice(0, 80), moduleOf(str(formData, 'module'))]
   );
   redirect(planBack(e, { notice: 'Task saved.' }));
 }

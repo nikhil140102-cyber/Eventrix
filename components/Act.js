@@ -7,6 +7,8 @@ const KINDS = {
   accept: [Check, 'Accept', ''],
   reject: [Close, 'Reject', 'secondary'],
   resend: [Mail, 'Resend login', 'secondary'],
+  pick: [Check, 'Pick this one', 'secondary'],
+  picked: [Check, 'Picked: click to undo', ''],
 };
 
 export default function Act({ k }) {

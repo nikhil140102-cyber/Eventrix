@@ -4,6 +4,8 @@ import { redirect } from 'next/navigation';
 import { db } from '@/lib/db.js';
 import { guard, str, url } from '@/lib/guard.js';
 import { audit } from '@/lib/audit.js';
+import { hashPassword } from '@/lib/passwords.js';
+import { isUuid } from '@/lib/format.js';
 
 // Every export here is callable from the browser, so each one checks its own permission.
 
@@ -33,4 +35,37 @@ async function setSettingTx(t, key, value, userId) {
      on conflict (key) do update set value = excluded.value, updated_by = excluded.updated_by, updated_at = now()`,
     [key, value, userId]
   );
+}
+
+// Three logins for trying the other views (Event manager, Client view-only, Cab / hotel vendor), on whichever database this is.
+// Super Admin only. The password is chosen by the Super Admin (it is never shown or sent in a link). Running it again resets the password
+// and re-activates the logins. Remove or deactivate them from the Users screen when you have finished testing.
+export async function createTestLogins(formData) {
+  const actor = await guard('platform.manage');
+  const back = (p) => redirect(url('/admin/platform', p));
+  const password = String(formData.get('test_password') ?? '');
+  const eventId = str(formData, 'event_id');
+  if (password.length < 10) back({ error: 'Choose a password of at least 10 characters for the test logins.' });
+  const ev = isUuid(eventId) ? await db.one('select id, title from events where id = $1', [eventId]) : null;
+  if (!ev) back({ error: 'Choose the event the client and vendor logins are for.' });
+  const org = await db.one('select id from organizations order by created_at limit 1');
+  const roles = Object.fromEntries((await db.rows(`select id, key from roles where key in ('event_manager','client','vendor')`)).map((r) => [r.key, r.id]));
+  if (!roles.event_manager || !roles.client || !roles.vendor) back({ error: 'The roles are not set up yet. Open any page once, then try again.' });
+  const hash = await hashPassword(password);
+  const people = [
+    ['test.eventmanager@avacast.test', 'Test Event manager', 'event_manager', null],
+    ['test.client@avacast.test', 'Test Client (view only)', 'client', ev.id],
+    ['test.vendor@avacast.test', 'Test Cab / hotel vendor', 'vendor', ev.id],
+  ];
+  await db.tx(async (t) => {
+    for (const [email, name, roleKey, eventScope] of people) {
+      let u = await t.one('select id from users where lower(email) = $1', [email]);
+      if (u) await t.query(`update users set password_hash = $2, status = 'active', must_change_password = false, temp_credential_expires_at = null, updated_at = now() where id = $1`, [u.id, hash]);
+      else u = await t.one(`insert into users (email, password_hash, full_name, status, source, must_change_password) values ($1,$2,$3,'active','admin_created',false) returning id`, [email, hash, name]);
+      await t.query('delete from memberships where user_id = $1', [u.id]);
+      await t.query('insert into memberships (user_id, role_id, org_id, event_id) values ($1,$2,$3,$4)', [u.id, roles[roleKey], org.id, eventScope]);
+    }
+    await audit(t, actor.id, 'platform.test_logins', 'event', ev.id, {});
+  });
+  back({ notice: `Test logins are ready for "${ev.title}": test.eventmanager@avacast.test, test.client@avacast.test and test.vendor@avacast.test, all with the password you chose.` });
 }

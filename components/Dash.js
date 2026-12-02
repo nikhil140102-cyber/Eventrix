@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import Logo from '@/components/Logo.js';
+import MobileNav from '@/components/MobileNav.js';
 import { requireUser } from '@/lib/auth.js';
 import { eventScope, userPermissions, userRoles } from '@/lib/permissions.js';
 import { db } from '@/lib/db.js';
@@ -25,6 +26,8 @@ export default async function Dash({ active, children }) {
   const isStaff = !isAdmin && (staffScope === 'all' || staffScope.length > 0);
   const isAttendee = !isAdmin && !isStaff && perms.has('portal.view');
   const isPhotographer = !isAdmin && perms.has('photo.upload');
+  const vendorScope = !isAdmin && !isStaff && !isAttendee && perms.has('vendor.view') ? await eventScope(user.id, 'vendor.view') : [];
+  const isVendor = vendorScope === 'all' || vendorScope.length > 0;
   const clientScope = !isAdmin && !isStaff && !isAttendee && perms.has('report.view') ? await eventScope(user.id, 'report.view') : [];
   const isClient = clientScope === 'all' || clientScope.length > 0;
 
@@ -38,6 +41,10 @@ export default async function Dash({ active, children }) {
   else if (isAttendee)
     events = await db.rows(`select slug, title, event_status as status from v_attendee_portal where user_id = $1 and registration_status <> 'cancelled' order by starts_at nulls last`, [user.id]);
 
+  if (isVendor)
+    events = vendorScope === 'all'
+      ? await db.rows('select slug, title, status from events order by starts_at nulls last')
+      : await db.rows('select slug, title, status from events where id = any($1::uuid[]) order by starts_at nulls last', [vendorScope]);
   if (isClient)
     events = clientScope === 'all'
       ? await db.rows('select slug, title, status from events order by starts_at nulls last')
@@ -47,7 +54,7 @@ export default async function Dash({ active, children }) {
   const initials = (user.full_name || user.email).split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
 
   // Inside an event, keep the Events item of the sidebar highlighted.
-  const cur = String(active || '').startsWith('event:') ? (isAdmin ? 'events' : isStaff ? 'staff' : isAttendee ? 'portal' : 'client') : active;
+  const cur = String(active || '').startsWith('event:') ? (isAdmin ? 'events' : isStaff ? 'staff' : isAttendee ? 'portal' : isVendor ? 'vendor' : 'client') : active;
 
   return (
     <div className="app">
@@ -80,6 +87,12 @@ export default async function Dash({ active, children }) {
             <Item href="/client" icon="◈" label="Events" id="client" active={cur} />
           </>
         ) : null}
+        {isVendor ? (
+          <>
+            <div className="sec">Your events</div>
+            <Item href="/vendor" icon="◈" label="Events" id="vendor" active={cur} />
+          </>
+        ) : null}
         {isPhotographer ? (
           <>
             <div className="sec">Photos</div>
@@ -103,6 +116,8 @@ export default async function Dash({ active, children }) {
 
       <div className="main">
         <div className="top">
+          <MobileNav />
+          <Link href="/" className="top-logo" aria-label="Eventrix home"><Logo size={24} /></Link>
           {isAdmin && perms.has('user.manage') ? (
             <form action="/admin/users" method="get"><input className="search" name="q" placeholder="Search people by name, email or company…" /></form>
           ) : <div style={{ flex: 1 }} />}

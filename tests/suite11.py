@@ -12,28 +12,28 @@ def tabs(c):
     h=c.get(E).text.replace('<!-- -->','')
     return re.findall(r'class="tab(?: act)?"[^>]*>([^<]+)<|href="/admin/events/demo-summit-2027/?([a-z]*)"',h)
 nav=ad.get(E).text.replace('<!-- -->',''); nav=nav[nav.index('class="tabs"'):nav.index('</nav>')]
-for lbl in ['Itinerary','Contacts','Polls','Feedback','Checklist','Documents','Travel']:
+for lbl in ['Itinerary','Contacts','Polls','Feedback','Documents','Guest travel','Hotel &amp; flights','Cab','Budget']:
     T(f'{lbl} tab shown when module on', f'>{lbl}<' in nav, lbl)
 # turn modules off in Setup
 sf=[x for x in ad.forms(E+'/setup') if any(k.startswith('f_') for k in x[1])][0]
 k,f,_=sf
-keep={a:v for a,v in f.items() if a not in ('f_itinerary','f_support','f_polls','f_feedback','f_checklist','f_documents')}
+keep={a:v for a,v in f.items() if a not in ('f_itinerary','f_support','f_polls','f_feedback','f_documents','f_travel','f_hotel_flight','f_cab','f_budget')}
 r=ad.s.post(B+E+'/setup',files={k:(None,''),**{a:(None,str(v)) for a,v in keep.items()}},allow_redirects=False); T('setup saved', r.status_code in (302,303), r.status_code)
 nav=ad.get(E).text.replace('<!-- -->',''); nav=nav[nav.index('class="tabs"'):nav.index('</nav>')]
-for lbl in ['Itinerary','Contacts','Polls','Feedback','Checklist','Documents']:
+for lbl in ['Itinerary','Contacts','Polls','Feedback','Documents','Guest travel','Hotel &amp; flights','Cab','Budget']:
     T(f'{lbl} tab hidden when module off', f'>{lbl}<' not in nav, lbl)
 for lbl in ['Details','Setup','Plan','Registrations','Guests','Hosts','Email']:
     T(f'{lbl} tab always there', f'>{lbl}<' in nav, lbl)
-for path,name in [('/itinerary','Itinerary'),('/contacts','Support contacts'),('/polls','Live polls'),('/feedback','Feedback'),('/checklist','Event-day checklist'),('/documents','ID documents')]:
+for path,name in [('/itinerary','Itinerary'),('/contacts','Support contacts'),('/polls','Live polls'),('/feedback','Feedback'),('/documents','ID documents'),('/travel','Guest tickets'),('/hotel','Hotel and flight'),('/cab','Cab list'),('/budget','Budget')]:
     r=ad.s.get(B+E+path,allow_redirects=False)
     T(f'{path} sends you to Setup with a message', r.status_code in (302,307) and '/setup' in loc(r) and 'switched off' in loc(r), (r.status_code, loc(r)))
 T('Setup explains the module switches', 'Modules for this event' in ad.get(E+'/setup').text and 'always there' in ad.get(E+'/setup').text.replace('<!-- -->',''))
 # turn them back on
 sf=[x for x in ad.forms(E+'/setup') if any(k.startswith('f_') for k in x[1])][0]
-k,f,_=sf; on={**f,**{a:'on' for a in ('f_itinerary','f_support','f_polls','f_feedback','f_checklist','f_documents')}}
+k,f,_=sf; on={**f,**{a:'on' for a in ('f_itinerary','f_support','f_polls','f_feedback','f_documents','f_travel','f_hotel_flight','f_cab','f_budget')}}
 ad.s.post(B+E+'/setup',files={k:(None,''),**{a:(None,str(v)) for a,v in on.items()}},allow_redirects=False)
 nav=ad.get(E).text.replace('<!-- -->',''); nav=nav[nav.index('class="tabs"'):nav.index('</nav>')]
-T('tabs come back when switched on again', all(f'>{l}<' in nav for l in ['Itinerary','Contacts','Polls','Feedback','Checklist','Documents']))
+T('tabs come back when switched on again', all(f'>{l}<' in nav for l in ['Itinerary','Contacts','Polls','Feedback','Documents','Guest travel','Hotel &amp; flights','Cab','Budget']))
 T('page works again', ad.s.get(B+E+'/polls',allow_redirects=False).status_code==200)
 # ---- public home page before login
 an=requests.Session()

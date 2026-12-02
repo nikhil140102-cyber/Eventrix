@@ -3,9 +3,10 @@ import * as A from '@/app/actions/admin.js';
 import { db } from '@/lib/db.js';
 import TemplateCard from '@/components/TemplateCard.js';
 import { can } from '@/lib/permissions.js';
-import { TASK_STATUS, PRIORITIES } from '@/lib/plan.js';
-import { IconSelect, PersonSelect, DateSelect } from '@/components/PlanControls.js';
-import { Link as LinkIcon, Plus, Save, StatusIcon, Trash } from '@/components/icons.js';
+import { TASK_STATUS, PRIORITIES, taskVisible } from '@/lib/plan.js';
+import { FEATURES, eventFeatures } from '@/lib/features.js';
+import { IconSelect, DateSelect } from '@/components/PlanControls.js';
+import { Link as LinkIcon, Person, Plus, Save, StatusIcon, Trash } from '@/components/icons.js';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,11 +18,16 @@ export default async function PlanTab({ params, searchParams }) {
   const sp = await searchParams;
   const { event: e, user } = await loadAdminEvent(slug, 'plan.manage');
   const canTemplate = await can(user.id, 'event.create');
-  const [stages, tasks, team] = await Promise.all([
+  const [stages, allTasks, features] = await Promise.all([
     db.rows('select * from event_stages where event_id = $1 order by position, created_at', [e.id]),
     db.rows('select * from event_tasks where event_id = $1 order by position, created_at', [e.id]),
-    db.rows(`select distinct u.id, coalesce(nullif(u.full_name,''), u.email) as name from users u join memberships m on m.user_id = u.id join roles r on r.id = m.role_id where r.key <> 'attendee' and u.status = 'active' order by 2`),
+    eventFeatures(e.id),
   ]);
+  // A task tied to a module that is switched off for this event is hidden (and not counted) until the module is back on.
+  const tasks = allTasks.filter((t) => taskVisible(t, features));
+  const hidden = allTasks.length - tasks.length;
+  const hasFlow = stages.some((s) => String(s.source).startsWith('checklist_'));
+  const moduleChoices = FEATURES.filter((f) => ['itinerary', 'travel', 'hotel_flight', 'cab', 'budget', 'guest_list', 'documents', 'support', 'feedback', 'polls', 'wall'].includes(f.key));
   const byStage = (id) => tasks.filter((t) => t.stage_id === id);
   const total = tasks.length;
   const done = tasks.filter((t) => t.done).length;
@@ -36,8 +42,11 @@ export default async function PlanTab({ params, searchParams }) {
       {stages.length === 0 ? (
         <div className="card empty-plan">
           <h2>Start your plan</h2>
-          <p className="muted">A plan is a few stages (Plan, Promote, Run, Wrap up) with a checklist in each. Start from the standard one and change anything.</p>
-          <form action={A.startStandardPlan}><Hid eventId={e.id} tab="plan" /><button>Use the standard plan</button></form>
+          <p className="muted">One plan for everything: stages (Plan, Promote, Run, Wrap up) with tasks in each, including what to do before the event, on the day and after. Start from the standard one and change anything.</p>
+          <div className="row">
+            <form action={A.startStandardPlan}><Hid eventId={e.id} tab="plan" /><button>Use the standard plan</button></form>
+            <form action={A.addEventFlow}><Hid eventId={e.id} tab="plan" /><button className="secondary">Start with before / event day / after</button></form>
+          </div>
         </div>
       ) : (
         <>
@@ -46,6 +55,7 @@ export default async function PlanTab({ params, searchParams }) {
               <div className="plan-count"><b>{done}</b> of {total} tasks done{canTemplate ? <a href="#save-template" className="small tpl-link">Save as template</a> : null}</div>
               <div className="prog wide"><i style={{ width: `${total ? Math.round((done * 100) / total) : 0}%` }} /></div>
               <div className="chips">{overdue ? <span className="chip st-late">Overdue {overdue}</span> : null}{dueSoon ? <span className="chip st-soon">Due in 7 days {dueSoon}</span> : null}{counts.map(([k, label, n]) => <span key={k} className={`chip st-${k}`}>{label} {n}</span>)}</div>
+              {hidden ? <div className="muted small" style={{ marginTop: 6 }}>{hidden} {hidden === 1 ? 'task is' : 'tasks are'} hidden because {hidden === 1 ? 'its module is' : 'their modules are'} switched off in Setup.</div> : null}
               <div className="legend muted small">{TASK_STATUS.map(([k, label]) => <span key={k} className={`st-${k}`}><StatusIcon value={k} size={14} />{label}</span>)}</div>
             </div>
             <ol className="steps">
@@ -93,10 +103,14 @@ export default async function PlanTab({ params, searchParams }) {
                       <input form={tf} name="title" defaultValue={t.title} className="task-title" aria-label="Task" />
                       <IconSelect kind="status" form={tf} name="status" defaultValue={t.status} options={TASK_STATUS} label="Status" />
                       <span className="dep" title={t.depends_on ? `Depends on: ${t.depends_on}` : 'Depends on (client, vendor...)'}><LinkIcon /><input form={tf} name="depends_on" defaultValue={t.depends_on} aria-label="Depends on" className="task-dep" /></span>
-                      <PersonSelect form={tf} name="assignee_id" defaultValue={t.assignee_id || ''} people={team} />
+                      <span className="dep who-in" title="Managed by (a person or a team)"><Person /><input form={tf} name="owner" defaultValue={t.owner} aria-label="Managed by" placeholder="Managed by" className="task-dep" /></span>
                       <DateSelect form={tf} name="due_on" defaultValue={day(t.due_on)} late={!!late} />
                       <form id={tf} action={A.updateTask}><Hid eventId={e.id} tab="plan" id={t.id} /><button className="small secondary ib" aria-label="Save task" title="Save task"><Save /></button></form>
                       <form action={A.deleteTask}><Hid eventId={e.id} tab="plan" id={t.id} /><button className="small danger ib" aria-label="Remove task" title="Remove task"><Trash /></button></form>
+                      <div className="task-meta">
+                        <label>Group<input form={tf} name="grp" defaultValue={t.grp} placeholder="e.g. Registration" aria-label="Group" /></label>
+                        <label>Shown when<select form={tf} name="module" defaultValue={t.module} aria-label="Shown when module is on"><option value="">Always</option>{moduleChoices.map((f) => <option key={f.key} value={f.key}>{f.label} is on</option>)}</select></label>
+                      </div>
                     </div>
                   );
                 })}
@@ -106,9 +120,13 @@ export default async function PlanTab({ params, searchParams }) {
                   <span className="check ghost">+</span>
                   <input name="title" placeholder="Add a task" aria-label="New task" required className="task-title" />
                   <span className="dep" title="Depends on (client, vendor...)"><LinkIcon /><input name="depends_on" aria-label="Depends on" className="task-dep" /></span>
-                  <PersonSelect name="assignee_id" defaultValue="" people={team} />
+                  <span className="dep who-in" title="Managed by (a person or a team)"><Person /><input name="owner" aria-label="Managed by" placeholder="Managed by" className="task-dep" /></span>
                   <DateSelect name="due_on" defaultValue="" />
                   <button className="small ib" aria-label="Add task" title="Add task"><Plus /></button>
+                  <div className="task-meta">
+                    <label>Group<input name="grp" placeholder="e.g. Registration" aria-label="Group" /></label>
+                    <label>Shown when<select name="module" defaultValue="" aria-label="Shown when module is on"><option value="">Always</option>{moduleChoices.map((f) => <option key={f.key} value={f.key}>{f.label} is on</option>)}</select></label>
+                  </div>
                 </form>
               </section>
             );
@@ -127,6 +145,15 @@ export default async function PlanTab({ params, searchParams }) {
         </div>
         <button>Add stage</button>
       </form>
+
+      {stages.length > 0 && !hasFlow ? (
+        <form action={A.addEventFlow} className="card">
+          <h2>Add the before / event day / after stages</h2>
+          <p className="muted small">The event-flow list from the manager&apos;s sheet (registration, follow-ups, what to bring and set up on the day, thank-you and reports) as three more stages. Tasks that were in the old Checklist tab are already here.</p>
+          <Hid eventId={e.id} tab="plan" />
+          <button className="secondary">Add the stages</button>
+        </form>
+      ) : null}
 
       {canTemplate && stages.length > 0 ? <div id="save-template"><TemplateCard event={e} tab="plan" /></div> : null}
     </EventFrame>
