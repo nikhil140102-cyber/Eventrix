@@ -62,7 +62,7 @@ export default async function UsersPage({ searchParams }) {
           {view !== 'all' ? <input type="hidden" name="view" value={view} /> : null}
           <button className="secondary small" style={{ marginTop: 0 }}>Search</button>
         </form>
-        <table className="tbl-pad">
+        <table className="tbl-pad sticky-first wide-tbl">
           <thead><tr><th>Person</th><th>Company</th><th>Roles</th><th>Events</th><th>Status</th><th>Last login</th><th /></tr></thead>
           <tbody>{shown.map((u) => (
             <tr key={u.id}>

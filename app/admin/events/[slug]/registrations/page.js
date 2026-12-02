@@ -55,7 +55,7 @@ export default async function RegistrationsTab({ params, searchParams }) {
           <span style={{ marginLeft: 'auto' }} className="muted small">{total} {total === 1 ? 'person' : 'people'}</span>
           {exportCsv ? <Link className="btn secondary small" href={`${here.replace('/registrations', '')}/export`}>Download CSV</Link> : null}
         </form>
-        <table className="tbl-pad fit">
+        <table className="tbl-pad fit sticky-first wide-tbl">
           <thead><tr><th>Name</th><th>Email</th><th>Company</th><th>Phone</th><th>Status</th>{groups.length ? <th>Group</th> : null}<th>Check-in</th><th className="sticky-act">Actions</th></tr></thead>
           <tbody>
             {regs.map((r) => {
@@ -79,7 +79,6 @@ export default async function RegistrationsTab({ params, searchParams }) {
                                     <td className="sticky-act">
                     <div className="stack">
                       {manage ? <form id={fid} action={A.updateRegistration}><Hid eventId={e.id} tab="registrations" id={r.id} /><Act k="save" /></form> : null}
-                      {approve && ['pending', 'waitlisted', 'rejected'].includes(r.status) ? <form action={decideRegistration}><Hid eventId={e.id} tab="registrations" id={r.id} extra={{ decision: 'approve' }} /><Act k="accept" /></form> : null}
                       {approve && ['pending', 'waitlisted', 'confirmed'].includes(r.status) ? <form action={decideRegistration}><Hid eventId={e.id} tab="registrations" id={r.id} extra={{ decision: 'reject' }} /><Act k="reject" /></form> : null}
                       {manage ? <form action={A.removeRegistration}><Hid eventId={e.id} tab="registrations" id={r.id} /><Act k="remove" /></form> : null}
                     </div>

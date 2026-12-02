@@ -51,7 +51,7 @@ export default async function EventsList({ searchParams }) {
       {canCreate && templates.length > 0 ? (
         <div className="card tight">
           <div className="toolbar"><b>Saved templates</b><span className="muted small">To save one, open an event, go to its Setup tab and choose &quot;Save as a template&quot;.</span></div>
-          <table className="tbl-pad">
+          <table className="tbl-pad sticky-first wide-tbl">
             <thead><tr><th>Name</th><th>What it holds</th><th>Saved</th><th>Actions</th></tr></thead>
             <tbody>
               {templates.map((t) => (

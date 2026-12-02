@@ -171,10 +171,13 @@ if aslug:
     T('pending email sent', 'guest.pending@x.test' in mb)
     n_before=mb.count('guest.pending@x.test')
     # accept
-    rows=[x for x in sa.forms(f'/admin/events/{aslug}/registrations') if x[1].get('decision')=='approve']
-    T('accept button exists', bool(rows))
+    # accept: there is no tick button any more; choose "confirmed" in the Status drop-down and save
+    T('no separate accept (tick) button', not [x for x in sa.forms(f'/admin/events/{aslug}/registrations') if x[1].get('decision')=='approve'])
+    rows=[x for x in sa.forms(f'/admin/events/{aslug}/registrations') if x[1].get('full_name')=='Pending Pat' and x[1].get('id')]
+    T('registration row has a save form', bool(rows))
     if rows:
         k,fields,_=rows[0]
+        fields={**fields,'status':'confirmed'}
         r=sa.s.post(B+f'/admin/events/{aslug}/registrations',files={k:(None,''),**{a:(None,v) for a,v in fields.items()}},allow_redirects=False)
         mb=sa.get('/dev/mailbox').text
         T('acceptance email has calendar invite', 'BEGIN:VCALENDAR' in mb or '.ics' in mb)

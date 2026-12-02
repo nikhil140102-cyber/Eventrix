@@ -31,7 +31,7 @@ export default async function FeedbackTab({ params, searchParams }) {
               <select name="status" defaultValue={form?.status ?? 'draft'} style={{ width: 'auto' }}><option>draft</option><option>open</option><option>closed</option></select>
               <button className="small" style={{ marginTop: 0 }}>Save form</button>
             </form>
-            <table className="tbl-pad">
+            <table className="tbl-pad sticky-first wide-tbl">
               <thead><tr><th style={{ width: 70 }}>Order</th><th>Question</th><th>Type</th><th className="sticky-act">Actions</th></tr></thead>
               <tbody>
                 {questions.map((q) => {

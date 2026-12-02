@@ -138,7 +138,7 @@ button.danger { background: transparent; color: var(--red); border-color: #e8c3b
 button.small, .btn.small { padding: .28rem .7rem; margin-top: 0; font-size: .82rem; }
 button.linkbtn { margin: 0; background: none; border: 0; padding: 0; color: var(--accent); } button.linkbtn:hover { background: none; }
 .row { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; } .row form { margin: 0; } .row.between { justify-content: space-between; }
-.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0 16px; }
+.form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 270px)); gap: 0 16px; justify-content: start; }
 
 /* ---------- Tables ---------- */
 table { width: 100%; border-collapse: collapse; font-size: .9rem; }
@@ -520,11 +520,13 @@ body.nav-open .hamb.hamb-side span:nth-child(1) { transform: translateY(6px) rot
 @media (min-width: 901px) { .hamb.hamb-top { display: none; } }
 .side { transition: width .2s ease; }
 @media (min-width: 901px) {
-  body.side-mini .side { width: 68px; padding-left: 8px; padding-right: 8px; align-items: stretch; }
+  body.side-mini .side { width: 84px; padding-left: 8px; padding-right: 8px; align-items: stretch; }
   body.side-mini .side .lbl, body.side-mini .side .sec, body.side-mini .side .nav .n, body.side-mini .side .nav.sub,
   body.side-mini .side .logo .lw, body.side-mini .side .logo .lw-x, body.side-mini .side .me-name, body.side-mini .side .me form { display: none; }
-  body.side-mini .side .side-head { flex-direction: column; align-items: center; gap: 12px; padding-bottom: 14px; }
-  body.side-mini .side .logo { justify-content: center; padding: 2px 0 0; }
+  body.side-mini .side .side-head { flex-direction: row; align-items: center; justify-content: center; gap: 6px; padding-bottom: 18px; }
+  body.side-mini .side .hamb-side { display: none; }
+  body.side-mini .side .side-arrow { display: grid; }
+  body.side-mini .side .logo { justify-content: center; padding: 0; }
   body.side-mini .side .nav { justify-content: center; padding: 10px 0; }
   body.side-mini .side .nav .ic { width: auto; font-size: 16px; opacity: 1; }
   body.side-mini .side .me { justify-content: center; padding: 12px 0 2px; }
@@ -564,3 +566,37 @@ body.nav-open .hamb.hamb-side span:nth-child(1) { transform: translateY(6px) rot
 .toolbar .tog { margin: 0; white-space: nowrap; }
 @media (max-width: 900px) { .toolbar.filters select, .toolbar.filters .search { flex: 1 1 100%; max-width: none; } .import-act { width: 100%; } .import-act input[type=file] { max-width: none; flex: 1 1 200px; } }
 .tab.act .muted { color: rgba(255,255,255,.85); }
+
+/* Patch 12: fields stay a readable width instead of stretching across the whole card. */
+.field-narrow { max-width: 430px; }
+.narrow-form textarea { max-width: 760px; }
+.form-grid input, .form-grid select { text-overflow: ellipsis; }
+
+/* Patch 12: import pop-up */
+.import-bar { display: flex; justify-content: flex-end; margin: 0 0 12px; }
+.import-bar > button { margin: 0; }
+.import-modal { width: min(560px, 100%); max-height: 90vh; overflow: auto; background: var(--card); border-radius: 16px; padding: 22px 24px; box-shadow: 0 24px 60px -12px rgba(28,27,46,.45); animation: rise .2s ease both; }
+.import-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.import-modal-head h3 { margin: 0; font-size: 1.1rem; }
+.import-modal-head button { margin: 0; }
+.import-modal form > button, .import-modal .form-grid ~ button { margin-top: 16px; }
+.more-opts { margin: 14px 0 0; } .more-opts summary { cursor: pointer; color: var(--muted); font-size: .88rem; font-weight: 600; }
+
+/* Patch 12: wide tables scroll sideways with a visible bar, and the first column (the person or item) stays put. */
+.card.tight, .scroll-x { overflow-x: auto; scrollbar-width: thin; scrollbar-color: #b9b6d6 transparent; }
+.card.tight::-webkit-scrollbar, .scroll-x::-webkit-scrollbar { height: 10px; }
+.card.tight::-webkit-scrollbar-thumb, .scroll-x::-webkit-scrollbar-thumb { background: #c4c1de; border-radius: 8px; border: 2px solid transparent; background-clip: padding-box; }
+.card.tight::-webkit-scrollbar-track, .scroll-x::-webkit-scrollbar-track { background: transparent; }
+table.wide-tbl { min-width: 980px; }
+table.wide-tbl.sticky-first th:first-child, table.wide-tbl.sticky-first td:first-child { min-width: 170px; max-width: 220px; }
+table.wide-tbl td input:not([type=checkbox]):not([type=file]), table.wide-tbl td select { min-width: 110px; }
+table.wide-tbl td input[name=phone], table.wide-tbl td input[name=email] { min-width: 170px; }
+table.wide-tbl thead th { white-space: nowrap; }
+table.wide-tbl td:has(.ib), table.wide-tbl td.sticky-act { white-space: nowrap; }
+.card.tight tr:hover td:first-child { background: #faf9f5; }
+.confirm-back[hidden] { display: none; }
+
+/* Patch 12: arrow right of the logo when the menu is folded to icons */
+.side-arrow { display: none; place-items: center; width: 26px; height: 26px; margin: 0; padding: 0 0 2px; border-radius: 50%; font-size: 18px; line-height: 1; background: #fff; color: var(--accent); border: 1px solid var(--line2); box-shadow: 0 1px 3px rgba(28,27,46,.12); flex: none; }
+.side-arrow:hover { background: var(--accent2); border-color: var(--accent); transform: none; }
+@media (max-width: 900px) { .side-arrow { display: none !important; } }

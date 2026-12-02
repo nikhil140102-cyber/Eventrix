@@ -1,5 +1,6 @@
 import { db } from '@/lib/db.js';
 import { isUuid } from '@/lib/format.js';
+import ImportModal from '@/components/ImportModal.js';
 
 // "Import from Excel or CSV" box, plus the result of the last import (when ?import=<id> is in the address).
 export default async function ImportCard({ event, kind, action, importId, as }) {
@@ -32,9 +33,8 @@ export default async function ImportCard({ event, kind, action, importId, as }) 
         </div>
       ) : null}
 
-      <details className="card" open>
-        <summary style={{ cursor: 'pointer', fontWeight: 700 }}>Import {reg ? 'registrations' : hosts ? 'hosts' : 'guests'} from Excel or CSV</summary>
-        <p className="muted small" style={{ marginTop: 10 }}>
+      <ImportModal title={`Import ${reg ? 'registrations' : hosts ? 'hosts' : 'guests'} from Excel or CSV`}>
+        <p className="muted small" style={{ marginTop: 0 }}>
           {reg ? 'Export the registration form from your website as an Excel or CSV sheet and upload it here.' : hosts ? 'Upload your host list (the people from your side) as an Excel or CSV sheet. Everyone in it is added as a host.' : 'Upload your guest list as an Excel or CSV sheet.'} The first row must hold the column names. Not sure of the layout?
           {' '}<a href={`${base}&format=xlsx`}>Download the sample Excel sheet</a> or <a href={`${base}&format=csv`}>the sample CSV</a>.
         </p>
@@ -48,16 +48,17 @@ export default async function ImportCard({ event, kind, action, importId, as }) 
             ) : null}
           </div>
           {reg ? (
-            <>
-              <label style={{ marginTop: 14 }}>Logins for new people</label>
+            <details className="more-opts">
+              <summary>More options</summary>
+              <label style={{ marginTop: 10 }}>Logins for new people</label>
               <label className="opt"><input type="radio" name="login" value="temp" defaultChecked /> Email each new person a temporary password now</label>
               <label className="opt"><input type="radio" name="login" value="none" /> Do not email yet. I will send logins from the Email tab</label>
               <p className="muted small">If the sheet has a Password column (8+ characters), that password is used instead and nothing about it is emailed.</p>
-            </>
+            </details>
           ) : null}
           <button>Import</button>
         </form>
-      </details>
+      </ImportModal>
     </>
   );
 }

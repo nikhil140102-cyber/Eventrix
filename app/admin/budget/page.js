@@ -78,8 +78,14 @@ export default async function BudgetHome({ searchParams }) {
         ))}
       </nav>
 
+      {manage ? (
+        <SheetImport id="import" action={importQuotes} fields={{ tab: cur.key }} sampleBase={`/admin/budget/template?tab=${cur.key}`}
+          title={`Import ${cur.label.toLowerCase()} quotes from Excel`}
+          help={`One quote per row: Vendor, Category, What it covers, Amount, Per, Valid until, Contact name, Contact phone, Notes. Only Vendor is required. Rows without a category go into ${cur.key === 'other' ? 'Other' : `"${cur.cats[0]}"`}; a quote that is already here is not added twice.`} />
+      ) : null}
+
       <div className="card tight">
-        <div className="toolbar"><b>{cur.label}</b><span className="muted small">{cur.blurb} {quotes.length} {quotes.length === 1 ? 'quote' : 'quotes'}{cat ? ` in ${cat}` : ''}{quotes.length ? ` · ₹${inr(total)} together` : ''}</span>{manage ? <a className="btn small secondary import-link" href="#import">Import from Excel</a> : null}</div>
+        <div className="toolbar"><b>{cur.label}</b><span className="muted small">{cur.blurb} {quotes.length} {quotes.length === 1 ? 'quote' : 'quotes'}{cat ? ` in ${cat}` : ''}{quotes.length ? ` · ₹${inr(total)} together` : ''}</span></div>
         <form className="toolbar filters" method="get">
           <input type="hidden" name="tab" value={cur.key} />
           <input className="search" name="q" defaultValue={q} placeholder="Search vendor, what it covers or contact" />
@@ -120,11 +126,7 @@ export default async function BudgetHome({ searchParams }) {
         {quotes.length === 0 ? <div className="empty">{cat || q || live ? 'No quotes match these filters.' : `No ${cur.label.toLowerCase()} quotes yet. Add the first one below.`}</div> : null}
       </div>
 
-      {manage ? (
-        <SheetImport id="import" action={importQuotes} fields={{ tab: cur.key }} sampleBase={`/admin/budget/template?tab=${cur.key}`}
-          title={`Import ${cur.label.toLowerCase()} quotes from Excel`}
-          help={`One quote per row: Vendor, Category, What it covers, Amount, Per, Valid until, Contact name, Contact phone, Notes. Only Vendor is required. Rows without a category go into ${cur.key === 'other' ? 'Other' : `"${cur.cats[0]}"`}; a quote that is already here is not added twice.`} />
-      ) : null}
+
 
       {manage ? (
         <form action={Q.addQuote} className="card">

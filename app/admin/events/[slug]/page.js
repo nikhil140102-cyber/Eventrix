@@ -48,7 +48,7 @@ export default async function EventDetails({ params, searchParams }) {
         <button>Save event</button>
       </form>
 
-      <div className="card">
+      <div className="card folded">
         <h2>Delete this event</h2>
         <p className="muted small">Only a draft event with no registrations can be deleted. For anything else, set the status to Archived.</p>
         <form action={deleteEvent}><Hid eventId={e.id} /><button className="danger small" style={{ marginTop: 0 }} data-confirm="This permanently deletes the event with its plan, guests, itinerary, budget and everything else attached to it. This cannot be undone." data-confirm-title={`Delete "${e.title}"?`}>Delete event</button></form>

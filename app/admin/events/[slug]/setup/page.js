@@ -73,7 +73,7 @@ export default async function SetupTab({ params, searchParams }) {
 
       <div className="card tight">
         <div className="toolbar"><b>Landing pages</b><span className="muted small">The pages where guests register for this event. More than one is fine (for example the Avacast site and a client&apos;s own page).</span></div>
-        <table className="tbl-pad">
+        <table className="tbl-pad sticky-first wide-tbl">
           <thead><tr><th>Address</th><th>Label</th><th>Source</th><th className="sticky-act">Actions</th></tr></thead>
           <tbody>
             {links.map((l) => {
@@ -104,7 +104,7 @@ export default async function SetupTab({ params, searchParams }) {
         </form>
       </div>
 
-      <div className="card">
+      <div className="card folded">
         <h2>Connect a landing page</h2>
         <p className="muted small">Until the WordPress form is connected you can import a sheet on the Registrations tab. To connect it, have the form (or a HubSpot workflow) send each registration here. The person is created in the app, and the accept email with a calendar invite goes out (straight away, or when you approve).</p>
         <p><code>POST {endpoint}</code></p>
@@ -126,9 +126,9 @@ export default async function SetupTab({ params, searchParams }) {
         <p className="muted small" style={{ marginTop: 10 }}>Keep the key private: anyone with it can add registrations to this event. A Super Admin can switch this off for the whole platform.</p>
       </div>
 
-      <div className="card tight">
+      <div className={extras.length === 0 ? 'card tight folded' : 'card tight'}>
         <div className="toolbar"><b>Others</b><span className="muted small">Extras that do not fit a standard section, for example driver or pickup details. Leave the guest empty to show it to everyone.</span></div>
-        <table className="tbl-pad">
+        <table className="tbl-pad sticky-first wide-tbl">
           <thead><tr><th>Title</th><th>Details</th><th>For</th><th className="sticky-act">Actions</th></tr></thead>
           <tbody>
             {extras.map((x) => {

@@ -38,7 +38,7 @@ export default async function PeopleTab({ params, searchParams, side = 'guest' }
       <div className="statrow">{stats.map(([l, n]) => <div key={l} className="mini"><b>{n}</b><span>{l}</span></div>)}</div>
       <div className="card tight">
         <div className="toolbar"><b>{isHost ? 'Host list' : 'Guest list'}</b><span className="muted small">{isHost ? `${guests.length} ${guests.length === 1 ? 'host' : 'hosts'} from your side. Anyone can be switched between Host and Guest in the Type column.` : `${guests.length} invited guests. Registered attendees are added to the attendee guest list automatically.`}</span></div>
-        <div className="scroll-x"><table className="tbl-pad guest-tbl">
+        <div className="scroll-x"><table className="tbl-pad guest-tbl sticky-first wide-tbl">
           <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Company</th><th>Designation</th><th>Invited by</th><th>Type</th><th>Cab</th><th>Status</th><th>Reason if not attended</th><th className="sticky-act">Actions</th></tr></thead>
           <tbody>
             {guests.map((g) => {

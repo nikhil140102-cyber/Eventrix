@@ -283,7 +283,7 @@ r=st.s.post(B+D+'/hosts',files={'x':(None,'')},allow_redirects=False)
 Q='/admin/budget'
 for tab,n,label in (('venue',5,'venue and hotels'),('meals',5,'meals and drinks'),('gifts',4,'gifts'),('other',5,'cabs and others')):
     x=ad.get(f'{Q}/template?tab={tab}&format=xlsx'); T(f'{tab} quote demo sheet downloads', x.status_code==200 and x.content[:2]==b'PK')
-    T(f'{tab} tab has an import card', f'Import {label}' in ad.get(f'{Q}?tab={tab}').text.replace('Import cabs and others','Import cabs and others') or 'Import' in ad.get(f'{Q}?tab={tab}').text and 'Excel or CSV' in ad.get(f'{Q}?tab={tab}').text)
+    T(f'{tab} tab has an import pop-up', 'class="import-bar"' in ad.get(f'{Q}?tab={tab}').text and 'role="dialog"' in ad.get(f'{Q}?tab={tab}').text)
     r=up(ad,Q,['tab','file'],f'{tab}.xlsx',x.content,{'tab':tab},page=f'{Q}?tab={tab}')
     T(f'{tab} demo sheet imported {n} quotes', f'{n} quotes imported' in loc(r) and 'skipped' not in loc(r), loc(r))
 T('imported quotes land in the right tabs', 'value="Hotel Raj Palace"' in ad.get(Q+'?tab=venue').text and 'value="Cocktail Co"' in ad.get(Q+'?tab=meals').text and 'value="Gift House"' in ad.get(Q+'?tab=gifts').text and 'value="Jaipur Cabs"' in ad.get(Q+'?tab=other').text)
@@ -312,10 +312,10 @@ T('client cannot import quotes by replaying the action', all('Hacked Co' not in 
 for path,label in ((D+'/registrations','Import registrations'),(G,'Import guests'),(D+'/hosts','Import hosts'),(D+'/budget','Import budget lines'),(D+'/hotel','Import flights and hotels'),(D+'/itinerary','Import the itinerary')):
     pgt=ad.get(path).text
     T(f'{label}: visible import button', label in pgt and 'type="file"' in pgt and '>Import<' in pgt.replace('>Import</button>','>Import<') , path)
-T('registrations import stays open after an import', '<details class="card" open' in ad.get(D+'/registrations?'+loc(rr).split('?')[1]).text)
+T('registrations: result card shows after an import', 'Import finished' in ad.get(D+'/registrations?'+loc(rr).split('?')[1]).text)
 for tab in ('venue','meals','gifts','other'):
     pgt=ad.get(Q+'?tab='+tab).text
-    T(f'quotes {tab}: Import button in the header and an always-open card', 'href="#import"' in pgt and 'id="import"' in pgt and '>Import</button>' in pgt)
+    T(f'quotes {tab}: Import button opens a pop-up with the form', 'class="import-bar"' in pgt and 'id="import"' in pgt and '>Import</button>' in pgt and 'href="#import"' not in pgt)
 bt=ad.get(Q+'?tab=meals').text
 T('Hide expired is a switch, not the round tick', '<label class="tog"><input type="checkbox" name="show"' in bt and 'class="check"' not in bt)
 for k,perm in (('budget_lines','budget'),('hotel_flights','travel'),('itinerary','itinerary')):
@@ -364,4 +364,28 @@ for path,page_,name in ((D+'/budget',D+'/budget','Hacked Line'),(D+'/hotel',D+'/
     for who,c in (('client',cl),('vendor',vd),('attendee',at),('reception',rc)):
         c.s.post(B+path,files={f[0]:(None,''),'event_id':(None,f[1]['event_id']),'file':('h.csv',hdr+name.encode()+b'\n')},allow_redirects=False)
     T(f'{path.rsplit("/",1)[1]}: other roles cannot import by replaying the action', name not in ad.get(path).text.replace('&quot;','"'))
+
+# ---- patch 12: new-event form has an Agenda box that is saved; rarely used cards start folded
+nf=ad.get('/admin/events').text
+T('new event form has an Agenda box', 'name="agenda"' in nf and 'id="agenda"' in nf, '')
+T('event type labels are short', 'travel managed' not in nf and 'MICE or off-site (1-2 days)' in nf, '')
+r=send(ad,'/admin/events',form(ad,'/admin/events',['title','capacity','agenda']),{'title':'Agenda Test Event','agenda':'10:00  Welcome\n11:00  Keynote'})
+T('create event with an agenda redirects to the plan', r.status_code in (302,303,307) and '/admin/events/agenda-test-event/plan' in r.headers.get('location',''), r.headers.get('location'))
+dp=ad.get('/admin/events/agenda-test-event').text
+T('the agenda is saved on the event', '10:00  Welcome' in dp and '11:00  Keynote' in dp, '')
+T('delete card starts folded', re.search(r'<div class="card folded"><h2>Delete this event', dp) is not None, '')
+sp=ad.get('/admin/events/agenda-test-event/setup').text
+T('landing-page card starts folded', re.search(r'class="card folded"><h2>Connect a landing page', sp) is not None, '')
+T('empty Others card starts folded', re.search(r'class="card tight folded"><div class="toolbar"><b>Others', sp) is not None, '')
+
+# ---- patch 12: import is a pop-up button; logins options folded; dropdown accepts
+rg=ad.get(D+'/registrations').text
+T('registrations: import opens as a pop-up (button + hidden dialog)', 'Import from Excel' in rg and 'class="import-bar"' in rg and 'role="dialog"' in rg and 'hidden=""' in rg, '')
+T('registrations: login options sit inside a closed "More options" fold', 'class="more-opts"' in rg and '<details class="more-opts" open' not in rg, '')
+T('registrations: no blue tick button', 'decision' not in ' '.join(str(f[1].keys()) for f in ad.forms(D+'/registrations')) or not [f for f in ad.forms(D+'/registrations') if f[1].get('decision')=='approve'], '')
+bq=ad.get('/admin/budget').text
+T('budget: import is a button, quotes link removed', 'import-link' not in bq and 'class="import-bar"' in bq, '')
+for pth in ('/budget','/hotel','/itinerary','/guests','/hosts'):
+    t=ad.get(D+pth).text
+    T(f'{pth[1:]}: import button present', 'class="import-bar"' in t, '')
 print(f'PASSED {P} FAILED {F}')

@@ -5,7 +5,8 @@ import { redirect } from 'next/navigation';
 import { db } from '@/lib/db.js';
 import { guard, str, url } from '@/lib/guard.js';
 import { fromInput, isEmail, isUuid, slugify } from '@/lib/format.js';
-import { getOrg } from '@/lib/permissions.js';
+import { getOrg, can } from '@/lib/permissions.js';
+import { sendAcceptance } from '@/lib/approval.js';
 import { audit } from '@/lib/audit.js';
 import { hashPassword, randomPassword } from '@/lib/passwords.js';
 import { issueTemporaryLogin, setChosenPassword } from '@/lib/credentials.js';
@@ -64,9 +65,9 @@ export async function createEvent(formData) {
   const startsAt = fromInput(str(formData, 'starts_at'));
   const id = await db.tx(async (t) => {
     const row = await t.one(
-      `insert into events (org_id, slug, title, description, venue, format, online_url, starts_at, ends_at, status, capacity, kind, kind_other)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,'draft',$10,$11,$12) returning id`,
-      [org.id, slug, title, str(formData, 'description'), where.venue, where.format, where.online_url, startsAt, fromInput(str(formData, 'ends_at')), optNum(str(formData, 'capacity')), kind, kindOther]
+      `insert into events (org_id, slug, title, description, venue, format, online_url, starts_at, ends_at, status, capacity, kind, kind_other, agenda)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,'draft',$10,$11,$12,$13) returning id`,
+      [org.id, slug, title, str(formData, 'description'), where.venue, where.format, where.online_url, startsAt, fromInput(str(formData, 'ends_at')), optNum(str(formData, 'capacity')), kind, kindOther, String(formData.get('agenda') ?? '').replace(/\r\n/g, '\n').trim().slice(0, 6000)]
     );
     if (template) await applyTemplate(t, row.id, { ...template, features: template.features }, startsAt);
     else {
@@ -256,9 +257,12 @@ export async function updateRegistration(formData) {
   const status = str(formData, 'status');
   const name = str(formData, 'full_name');
   if (!isUuid(id) || !REG_STATUS.includes(status) || !name) redirect(back(e, formData, { error: 'Please check the registration details.' }));
-  const reg = await db.one('select user_id from registrations where id=$1 and event_id=$2', [id, e.id]);
+  const reg = await db.one('select user_id, status from registrations where id=$1 and event_id=$2', [id, e.id]);
   if (!reg) redirect(back(e, formData, { error: 'Registration not found.' }));
+  // Choosing "confirmed" for a pending, waitlisted or rejected person accepts them: same as the old tick button (access email with the invite).
+  const accepting = status === 'confirmed' && ['pending', 'waitlisted', 'rejected'].includes(reg.status) && (await can(actor.id, 'registration.approve', e.id));
   await db.tx(async (t) => {
+    if (accepting) await t.query('update registrations set decided_by = $2, decided_at = now() where id = $1', [id, actor.id]);
     await t.query(
       `update registrations set status=$2, checked_in_at = case when $2 = 'attended' then coalesce(checked_in_at, now()) else null end where id=$1`,
       [id, status]
@@ -275,6 +279,11 @@ export async function updateRegistration(formData) {
     await syncGuestFromRegistration(t, id);
     await audit(t, actor.id, 'registration.updated', 'registration', id, { status });
   });
+  if (accepting) {
+    const fullEvent = await db.one('select * from events where id = $1', [e.id]);
+    await sendAcceptance(fullEvent, reg.user_id);
+    redirect(back(e, formData, { notice: 'Accepted. They are on the Guests tab now, and the access email with a calendar invite was sent.' }));
+  }
   redirect(back(e, formData, { notice: ['confirmed', 'attended'].includes(status) ? 'Registration saved. They are on the Guests tab now.' : 'Registration saved.' }));
 }
 

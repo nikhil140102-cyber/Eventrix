@@ -71,7 +71,7 @@ export default async function DatabasePage({ searchParams }) {
           </span>
         </form>
 
-        <table className="tbl-pad">
+        <table className="tbl-pad sticky-first wide-tbl">
           <thead><tr><th>Name</th><th>Phone</th><th>Company</th><th>Where from</th><th>Events</th><th>Last event</th><th>Contact</th></tr></thead>
           <tbody>
             {rows.map((r) => (

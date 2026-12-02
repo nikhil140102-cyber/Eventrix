@@ -194,3 +194,12 @@ Vercel limits: a request body can be about 4.5 MB, so uploads and imports are ca
 - `lib/seed.js` roles, permissions, email templates, demo data.
 - `lib/permissions.js`, `lib/guard.js` permission checks.
 - `app/actions/*.js` server actions (every export is callable from the browser, so each one checks permissions).
+
+
+## Update 14 (patch 12)
+- New event form: Agenda box (saved with the event), narrower fields, shorter event-type names.
+- Import from Excel is a button that opens a pop-up, on Registrations, Guests, Hosts, Budget & quotes, event Budget, Hotel & flights and Itinerary. The registration login options sit inside a closed "More options".
+- Registrations: the blue tick is gone. Set Status to "confirmed" and press Save: this accepts the person and sends the access email with the calendar invite.
+- Wide tables scroll sideways with a visible bar and the first column (name) stays in place.
+- The Delete event, Connect a landing page and (empty) Others cards start folded.
+- When the menu is folded to icons, the menu button is replaced by a small arrow right of the logo.

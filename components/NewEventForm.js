@@ -10,10 +10,10 @@ export default function NewEventForm({ action, kinds, formats, templates }) {
   const [templateId, setTemplateId] = useState('');
   const s = templates.find((t) => t.id === templateId)?.settings || {};
   return (
-    <form action={action} className="card" id="new">
+    <form action={action} className="card narrow-form" id="new">
       <h2>New event</h2>
       {templates.length > 0 ? (
-        <div style={{ marginBottom: 6 }}>
+        <div className="field-narrow" style={{ marginBottom: 6 }}>
           <label htmlFor="template_id">Start from</label>
           <select id="template_id" name="template_id" value={templateId} onChange={(e) => setTemplateId(e.target.value)}>
             <option value="">A blank event (standard plan)</option>
@@ -34,8 +34,11 @@ export default function NewEventForm({ action, kinds, formats, templates }) {
           <div><KindPicker kinds={kinds} defaultKind={s.kind || 'mice'} defaultOther={s.kind_other || ''} /></div>
         </div>
         <label htmlFor="description">Description</label>
-        <textarea id="description" name="description" defaultValue={s.description || ''} />
+        <textarea id="description" name="description" rows={3} defaultValue={s.description || ''} />
       </div>
+      <label htmlFor="agenda">Agenda</label>
+      <textarea id="agenda" name="agenda" rows={6} placeholder={'One line per session, for example:\n10:00  Registration and coffee\n10:45  Opening keynote (Dr. Leela Menon)\n12:45  Lunch and networking'} />
+      <div className="muted small" style={{ marginTop: 4 }}>Optional. Guests see this on the event page and in their portal, line by line. You can change it later on the Details tab.</div>
       <button>Create event</button>
     </form>
   );

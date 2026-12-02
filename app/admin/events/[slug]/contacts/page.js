@@ -25,7 +25,7 @@ export default async function ContactsTab({ params, searchParams }) {
     <EventFrame event={e} tab="contacts" sp={sp}>
       <div className="card tight">
         <div className="toolbar"><b>Points of contact</b><span className="muted small">Guests see the contact for their group, the general contacts, and the escalation contact with a &quot;message us and we will respond ASAP&quot; note.</span></div>
-        <table className="tbl-pad fit-c">
+        <table className="tbl-pad fit-c sticky-first wide-tbl">
           <thead><tr><th>Name</th><th>Role</th><th>Phone</th><th>WhatsApp</th><th>Email</th><th>Looks after</th><th>Escalation</th><th className="sticky-act">Actions</th></tr></thead>
           <tbody>
             {contacts.map((c) => {
@@ -68,7 +68,7 @@ export default async function ContactsTab({ params, searchParams }) {
 
       <div className="card tight">
         <div className="toolbar"><b>Guest groups</b><span className="muted small">For a bigger event, split guests into groups and give each group its own contact. For example a team of four looks after about 25 guests each.</span></div>
-        <table className="tbl-pad fit-c">
+        <table className="tbl-pad fit-c sticky-first wide-tbl">
           <thead><tr><th>Group</th><th>Guests</th><th className="sticky-act">Actions</th></tr></thead>
           <tbody>
             {groups.map((g) => {

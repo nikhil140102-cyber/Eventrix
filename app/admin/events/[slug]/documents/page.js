@@ -46,7 +46,7 @@ export default async function DocumentsTab({ params, searchParams }) {
             <Link className="btn small secondary" href={`/admin/events/${e.slug}/email?template=bulk_documents_reminder&group=no_documents`}>Email the ones who have not</Link>
           </span>
         </div>
-        <table className="tbl-pad">
+        <table className="tbl-pad sticky-first wide-tbl">
           <thead><tr><th>Guest</th><th>Documents</th><th>Upload for them</th></tr></thead>
           <tbody>
             {shown.map((p) => (
