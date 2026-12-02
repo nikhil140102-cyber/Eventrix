@@ -23,7 +23,7 @@ export default function NewEventForm({ action, kinds, formats, templates }) {
         </div>
       ) : null}
       <div className="form-grid">
-        <div><label htmlFor="title">Title</label><input id="title" name="title" required /></div>
+        <div className="span-2"><label htmlFor="title">Title</label><input id="title" name="title" required /></div>
         <div><label htmlFor="starts_at">Starts (IST)</label><input id="starts_at" name="starts_at" type="datetime-local" /></div>
         <div><label htmlFor="ends_at">Ends (IST)</label><input id="ends_at" name="ends_at" type="datetime-local" /></div>
       </div>
@@ -33,12 +33,14 @@ export default function NewEventForm({ action, kinds, formats, templates }) {
           <div><label htmlFor="capacity">Capacity (seats)</label><input id="capacity" name="capacity" type="number" min="0" defaultValue={s.capacity ?? ''} /></div>
           <div><KindPicker kinds={kinds} defaultKind={s.kind || 'mice'} defaultOther={s.kind_other || ''} /></div>
         </div>
-        <label htmlFor="description">Description</label>
-        <textarea id="description" name="description" rows={3} defaultValue={s.description || ''} />
+        <div className="split-2">
+          <div><label htmlFor="description">Description</label>
+            <textarea id="description" name="description" rows={5} defaultValue={s.description || ''} /></div>
+          <div><label htmlFor="agenda">Agenda</label>
+            <textarea id="agenda" name="agenda" rows={5} placeholder={'One line per session, for example:\n10:00  Registration and coffee\n10:45  Opening keynote (Dr. Leela Menon)\n12:45  Lunch and networking'} />
+            <div className="muted small" style={{ marginTop: 4 }}>Optional. Guests see it line by line. You can change it later on the Details tab.</div></div>
+        </div>
       </div>
-      <label htmlFor="agenda">Agenda</label>
-      <textarea id="agenda" name="agenda" rows={6} placeholder={'One line per session, for example:\n10:00  Registration and coffee\n10:45  Opening keynote (Dr. Leela Menon)\n12:45  Lunch and networking'} />
-      <div className="muted small" style={{ marginTop: 4 }}>Optional. Guests see this on the event page and in their portal, line by line. You can change it later on the Details tab.</div>
       <button>Create event</button>
     </form>
   );

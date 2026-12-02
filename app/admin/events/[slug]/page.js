@@ -30,8 +30,8 @@ export default async function EventDetails({ params, searchParams }) {
         <h2>Event details</h2>
         <p className="muted small">Change anything here and press Save. Times are in IST.</p>
         <Hid eventId={e.id} />
-        <label htmlFor="title">Title</label><input id="title" name="title" defaultValue={e.title} required />
         <div className="form-grid">
+          <div className="span-2"><label htmlFor="title">Title</label><input id="title" name="title" defaultValue={e.title} required /></div>
           <div><label htmlFor="starts_at">Starts</label><input id="starts_at" name="starts_at" type="datetime-local" defaultValue={toInput(e.starts_at)} /></div>
           <div><label htmlFor="ends_at">Ends</label><input id="ends_at" name="ends_at" type="datetime-local" defaultValue={toInput(e.ends_at)} /></div>
           <div><label htmlFor="status">Status</label>
@@ -41,10 +41,12 @@ export default async function EventDetails({ params, searchParams }) {
           <div><label htmlFor="capacity">Capacity (seats)</label><input id="capacity" name="capacity" type="number" min="0" defaultValue={e.capacity ?? ''} placeholder="No limit" /></div>
           <FormatPicker formats={FORMATS} defaultFormat={e.format} defaultVenue={e.venue} defaultLink={e.online_url} />
         </div>
-        <label htmlFor="description">Description</label><textarea id="description" name="description" defaultValue={e.description} />
-        <label htmlFor="agenda">Agenda</label>
-        <textarea id="agenda" name="agenda" rows={8} defaultValue={e.agenda} placeholder={'One line per session, for example:\n10:00  Registration and coffee\n10:45  Opening keynote (Dr. Leela Menon)\n12:45  Lunch and networking'} />
-        <p className="muted small" style={{ margin: '4px 0 0' }}>Guests see this on the event page and in their portal, line by line.</p>
+        <div className="split-2">
+          <div><label htmlFor="description">Description</label><textarea id="description" name="description" rows={5} defaultValue={e.description} /></div>
+          <div><label htmlFor="agenda">Agenda</label>
+            <textarea id="agenda" name="agenda" rows={5} defaultValue={e.agenda} placeholder={'One line per session, for example:\n10:00  Registration and coffee\n10:45  Opening keynote (Dr. Leela Menon)\n12:45  Lunch and networking'} />
+            <p className="muted small" style={{ margin: '4px 0 0' }}>Guests see this on the event page and in their portal, line by line.</p></div>
+        </div>
         <button>Save event</button>
       </form>
 

@@ -203,3 +203,8 @@ Vercel limits: a request body can be about 4.5 MB, so uploads and imports are ca
 - Wide tables scroll sideways with a visible bar and the first column (name) stays in place.
 - The Delete event, Connect a landing page and (empty) Others cards start folded.
 - When the menu is folded to icons, the menu button is replaced by a small arrow right of the logo.
+
+## Update 15 (patch 13)
+- Checklist has tabs again: Before the event / On the event day / After the event (and Other sections when there are any), each with its done count. Adding a section keeps you on the tab you are in.
+- New event and Details forms use fewer rows: Title is wider, Description and Agenda sit side by side.
+- The Capacity (seats) box and drop-downs are narrower.

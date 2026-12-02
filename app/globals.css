@@ -138,7 +138,7 @@ button.danger { background: transparent; color: var(--red); border-color: #e8c3b
 button.small, .btn.small { padding: .28rem .7rem; margin-top: 0; font-size: .82rem; }
 button.linkbtn { margin: 0; background: none; border: 0; padding: 0; color: var(--accent); } button.linkbtn:hover { background: none; }
 .row { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; } .row form { margin: 0; } .row.between { justify-content: space-between; }
-.form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 270px)); gap: 0 16px; justify-content: start; }
+.form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 235px)); gap: 0 16px; justify-content: start; }
 
 /* ---------- Tables ---------- */
 table { width: 100%; border-collapse: collapse; font-size: .9rem; }
@@ -569,7 +569,6 @@ body.nav-open .hamb.hamb-side span:nth-child(1) { transform: translateY(6px) rot
 
 /* Patch 12: fields stay a readable width instead of stretching across the whole card. */
 .field-narrow { max-width: 430px; }
-.narrow-form textarea { max-width: 760px; }
 .form-grid input, .form-grid select { text-overflow: ellipsis; }
 
 /* Patch 12: import pop-up */
@@ -600,3 +599,13 @@ table.wide-tbl td:has(.ib), table.wide-tbl td.sticky-act { white-space: nowrap; 
 .side-arrow { display: none; place-items: center; width: 26px; height: 26px; margin: 0; padding: 0 0 2px; border-radius: 50%; font-size: 18px; line-height: 1; background: #fff; color: var(--accent); border: 1px solid var(--line2); box-shadow: 0 1px 3px rgba(28,27,46,.12); flex: none; }
 .side-arrow:hover { background: var(--accent2); border-color: var(--accent); transform: none; }
 @media (max-width: 900px) { .side-arrow { display: none !important; } }
+
+/* Patch 12: fewer, fuller rows in forms. A field can span two columns; Description and Agenda sit side by side. */
+.form-grid > .span-2 { grid-column: span 2; }
+.split-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+.split-2 textarea { min-height: 0; }
+@media (max-width: 900px) { .split-2 { grid-template-columns: 1fr; } .form-grid > .span-2 { grid-column: auto; } }
+
+/* Patch 12: number boxes (capacity, amounts) and drop-downs do not need the full column. */
+.form-grid input[type=number], input#capacity { max-width: 110px; }
+.form-grid select { max-width: 235px; }

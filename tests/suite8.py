@@ -36,7 +36,7 @@ T('typos fixed in template', 'Singed' not in pl and 'Liqour' not in pl)
 first=re.findall(r'aria-label="Stage due date"[^>]*value="(\d{4}-\d{2}-\d{2})"',pl)[:1]
 T('stage dates follow the event date (45 days before 10 Oct)', first==['2027-08-26'], first)
 T('plan tab has no before / event day / after stages', 'Before the event' not in pl and 'After the event' not in pl)
-cl=ad.get('/admin/events/excel-event/checklist'); T('checklist tab opens', cl.status_code==200, cl.status_code); cl=cl.text
+cl=ad.get('/admin/events/excel-event/checklist'); T('checklist tab opens', cl.status_code==200, cl.status_code); cl=''.join(ad.get('/admin/events/excel-event/checklist?phase='+p).text for p in ('pre','day','post'))
 T('checklist holds before / event day / after', all(x in cl for x in ['Before the event','Event day','After the event']) and len(re.findall(r'aria-label="Stage due date"',cl))==3)
 T('about 93 checklist tasks', 85<=len(re.findall(r'name="status"',cl))<=100, len(re.findall(r'name="status"',cl)))
 T('checklist tasks carry their group', 'value="Registration"' in cl)
@@ -86,7 +86,7 @@ T('empty checklist offers to start', 'Start your checklist' in ct and 'Before th
 flow=[x for x in ad.forms(CB) if 'Start the checklist' in x[2]][0]
 r=send(ad,CB,flow,{}); T('checklist starts with the event-flow items', '(93 tasks)' in loc(r) and '/checklist' in loc(r), loc(r))
 r=send(ad,CB,flow,{}) if [x for x in ad.forms(CB) if 'Start the checklist' in x[2]] else None
-ct=ad.get(CB).text
+ct=''.join(ad.get(CB+'?phase='+p).text for p in ('pre','day','post'))
 T('checklist stages are there, not in the plan', all(x in ct for x in ['Before the event','Event day','After the event']) and 'Before the event' not in ad.get(PB).text)
 T('starting again is not offered', 'Start the checklist' not in ct)
 af=[x for x in ad.forms(PB) if 'stage_id' in x[1] and 'grp' in x[1]][0]

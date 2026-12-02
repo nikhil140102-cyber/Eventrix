@@ -726,10 +726,13 @@ export async function deleteRole(formData) {
 async function planEvent(formData) {
   const e = await eventById(str(formData, 'event_id'));
   await guard('plan.manage', e.id);
-  e.planTab = str(formData, 'tab') === 'checklist' ? 'checklist' : 'plan'; // which of the two tabs the form was on
+  const t = str(formData, 'tab');
+  e.planTab = t.startsWith('checklist') ? 'checklist' : 'plan'; // which of the two tabs the form was on
+  const ph = t.split(':')[1] || '';
+  e.planPhase = ['pre', 'day', 'post', 'extra'].includes(ph) ? ph : ''; // which Checklist tab (before / event day / after)
   return e;
 }
-const planBack = (e, p = {}) => url(`/admin/events/${e.slug}/${e.planTab || 'plan'}`, p);
+const planBack = (e, p = {}) => url(`/admin/events/${e.slug}/${e.planTab || 'plan'}`, e.planTab === 'checklist' && e.planPhase ? { phase: e.planPhase, ...p } : p);
 const priorityOf = (v) => ([1, 2, 3, 4].includes(Number(v)) ? Number(v) : 2);
 const dateOrNull = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
 
@@ -755,7 +758,7 @@ export async function addStage(formData) {
   await db.query(
     `insert into event_stages (event_id, name, description, due_on, position, priority, source)
      values ($1,$2,$3,$4::date,(select coalesce(max(position),0)+1 from event_stages where event_id=$1),$5,$6)`,
-    [e.id, name, str(formData, 'description'), dateOrNull(str(formData, 'due_on')), priorityOf(str(formData, 'priority')), e.planTab === 'checklist' ? 'checklist_extra' : '']
+    [e.id, name, str(formData, 'description'), dateOrNull(str(formData, 'due_on')), priorityOf(str(formData, 'priority')), e.planTab === 'checklist' ? `checklist_${['pre', 'day', 'post'].includes(e.planPhase) ? e.planPhase : 'extra'}` : '']
   );
   redirect(planBack(e, { notice: 'Stage added.' }));
 }

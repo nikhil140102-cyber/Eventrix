@@ -388,4 +388,18 @@ T('budget: import is a button, quotes link removed', 'import-link' not in bq and
 for pth in ('/budget','/hotel','/itinerary','/guests','/hosts'):
     t=ad.get(D+pth).text
     T(f'{pth[1:]}: import button present', 'class="import-bar"' in t, '')
+
+# ---- patch 12: Checklist has Before / On the event day / After tabs
+sf=form(ad,D+'/checklist?phase=post',['name','description','priority'])
+if sf:
+    r=send(ad,D+'/checklist',sf,{'name':'Thank-you gifts','tab':'checklist:post'})
+    T('adding a section keeps you on its phase tab', 'phase=post' in r.headers.get('location',''), r.headers.get('location'))
+    T('the new section is in the After tab', 'Thank-you gifts' in ad.get(D+'/checklist?phase=post').text and 'Thank-you gifts' not in ad.get(D+'/checklist?phase=pre').text, '')
+else:
+    T('checklist add-section form found', False, '')
+ck=ad.get(D+'/checklist?phase=post').text
+T('checklist: phase tabs', all(x in ck for x in ('Before the event','On the event day','After the event')) and 'checklist?phase=day' in ck, [x for x in ('Before the event','On the event day','After the event','checklist?phase=day') if x not in ck])
+d1=ad.get(D+'/checklist?phase=day').text
+T('checklist: forms keep the phase', 'value="checklist:day"' in d1, '')
+T('checklist: empty phase says so', 'Nothing in this part of the checklist yet' in d1, '')
 print(f'PASSED {P} FAILED {F}')
