@@ -1,4 +1,5 @@
 import EventFrame, { Hid, loadAdminEvent } from '@/components/EventFrame.js';
+import Act from '@/components/Act.js';
 import * as A from '@/app/actions/admin.js';
 import { importGuests } from '@/app/actions/imports.js';
 import ImportCard from '@/components/ImportCard.js';
@@ -38,7 +39,7 @@ export default async function PeopleTab({ params, searchParams, side = 'guest' }
       <div className="card tight">
         <div className="toolbar"><b>{isHost ? 'Host list' : 'Guest list'}</b><span className="muted small">{isHost ? `${guests.length} ${guests.length === 1 ? 'host' : 'hosts'} from your side. Anyone can be switched between Host and Guest in the Type column.` : `${guests.length} invited guests. Registered attendees are added to the attendee guest list automatically.`}</span></div>
         <div className="scroll-x"><table className="tbl-pad guest-tbl">
-          <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Company</th><th>Designation</th><th>Invited by</th><th>Type</th><th>Cab</th><th>Status</th><th>Reason if not attended</th><th>Actions</th></tr></thead>
+          <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Company</th><th>Designation</th><th>Invited by</th><th>Type</th><th>Cab</th><th>Status</th><th>Reason if not attended</th><th className="sticky-act">Actions</th></tr></thead>
           <tbody>
             {guests.map((g) => {
               const fid = `g-${g.id}`;
@@ -54,10 +55,10 @@ export default async function PeopleTab({ params, searchParams, side = 'guest' }
                   <td><input form={fid} name="needs_cab" type="checkbox" defaultChecked={g.needs_cab} disabled={!manage} aria-label="Needs a cab" /></td>
                   <td><select form={fid} name="status" defaultValue={g.status} disabled={!manage}>{STATUS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></td>
                   <td><input form={fid} name="absence_reason" defaultValue={g.absence_reason} disabled={!manage} /></td>
-                  <td>{manage ? (
+                  <td className="sticky-act">{manage ? (
                     <div className="stack">
-                      <form id={fid} action={A.updateGuest}><Hid eventId={e.id} tab={tab} id={g.id} /><button className="small">Save</button></form>
-                      <form action={A.deleteGuest}><Hid eventId={e.id} tab={tab} id={g.id} /><button className="small danger">Remove</button></form>
+                      <form id={fid} action={A.updateGuest}><Hid eventId={e.id} tab={tab} id={g.id} /><Act k="save" /></form>
+                      <form action={A.deleteGuest}><Hid eventId={e.id} tab={tab} id={g.id} /><Act k="remove" /></form>
                     </div>) : null}</td>
                 </tr>
               );
@@ -81,7 +82,7 @@ export default async function PeopleTab({ params, searchParams, side = 'guest' }
                   <td><input form={cid} name="pickup_address" defaultValue={g.pickup_address} disabled={!manage} /></td>
                   <td><input form={cid} name="drop_address" defaultValue={g.drop_address} disabled={!manage} /></td>
                   <td><input form={cid} name="cab_remarks" defaultValue={g.cab_remarks} disabled={!manage} /></td>
-                  <td>{manage ? <form id={cid} action={A.updateCabDetails}><Hid eventId={e.id} tab={tab} id={g.id} /><button className="small">Save</button></form> : null}</td>
+                  <td>{manage ? <form id={cid} action={A.updateCabDetails}><Hid eventId={e.id} tab={tab} id={g.id} /><Act k="save" /></form> : null}</td>
                 </tr>
               );
             })}</tbody>

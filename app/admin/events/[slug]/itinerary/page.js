@@ -1,4 +1,5 @@
 import EventFrame, { Hid, loadAdminEvent } from '@/components/EventFrame.js';
+import Act from '@/components/Act.js';
 import * as S from '@/app/actions/setup.js';
 import { db } from '@/lib/db.js';
 import { toInput } from '@/lib/format.js';
@@ -24,8 +25,8 @@ export default async function ItineraryTab({ params, searchParams }) {
     <EventFrame event={e} tab="itinerary" sp={sp}>
       <div className="card tight">
         <div className="toolbar"><b>Itinerary</b><span className="muted small">What guests see in their timeline : airport pickups, transfers, meals. Each item is for everyone, one group or one guest. Times are IST.</span></div>
-        <table className="tbl-pad">
-          <thead><tr><th>Type</th><th>Title</th><th>Starts</th><th>Ends</th><th>Where</th><th>Notes</th><th>For</th><th>Actions</th></tr></thead>
+        <table className="tbl-pad sticky-first">
+          <thead><tr><th>Type</th><th>Title</th><th>Starts</th><th>Ends</th><th>Where</th><th>Notes</th><th>For</th><th className="sticky-act">Actions</th></tr></thead>
           <tbody>
             {items.map((i) => {
               const fid = `i-${i.id}`;
@@ -38,9 +39,9 @@ export default async function ItineraryTab({ params, searchParams }) {
                   <td><input form={fid} name="location" defaultValue={i.location} /></td>
                   <td style={{ minWidth: 180 }}><input form={fid} name="notes" defaultValue={i.notes} /></td>
                   <td className="muted small">{i.user_id ? i.guest || 'One guest' : i.group_id ? `Group: ${i.group_name}` : 'Everyone'}</td>
-                  <td><div className="stack">
-                    <form id={fid} action={S.updateItineraryItem}><Hid eventId={e.id} tab="itinerary" id={i.id} /><button className="small">Save</button></form>
-                    <form action={S.deleteItineraryItem}><Hid eventId={e.id} tab="itinerary" id={i.id} /><button className="small danger">Remove</button></form>
+                  <td className="sticky-act"><div className="stack">
+                    <form id={fid} action={S.updateItineraryItem}><Hid eventId={e.id} tab="itinerary" id={i.id} /><Act k="save" /></form>
+                    <form action={S.deleteItineraryItem}><Hid eventId={e.id} tab="itinerary" id={i.id} /><Act k="remove" /></form>
                   </div></td>
                 </tr>
               );

@@ -27,11 +27,11 @@ export async function POST(request, { params }) {
   const given = auth.startsWith('Bearer ') ? auth.slice(7).trim() : request.headers.get('x-api-key') || '';
   const ip = (request.headers.get('x-forwarded-for') || '').split(',')[0].trim() || 'unknown';
   const limiter = `sync:${slug}:${ip}`;
-  if (tooMany(limiter, 120, 60 * 1000)) return json({ ok: false, error: 'Too many requests.' }, 429);
+  if (await tooMany(limiter, 120, 60 * 1000)) return json({ ok: false, error: 'Too many requests.' }, 429);
   const event = await db.one(`select * from events where slug = $1`, [slug]);
   // Same answer for "no such event" and "wrong key", so the endpoint reveals nothing about events.
   if (!event || !event.sync_key || !given || !same(given, event.sync_key)) {
-    recordFailure(limiter);
+    await recordFailure(limiter);
     return json({ ok: false, error: 'Unauthorised.' }, 401);
   }
   if (event.status === 'archived') return json({ ok: false, error: 'This event is archived.' }, 409);

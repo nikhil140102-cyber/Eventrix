@@ -38,3 +38,6 @@ const FEATURE_PATHS = {
   approval: <><path d="M9 2.5l5.5 2v4.3c0 3.4-2.3 5.7-5.5 6.7-3.2-1-5.5-3.3-5.5-6.7V4.5z" /><path d="M6.4 9.2l1.9 1.9 3.4-3.6" /></>,
 };
 export const FeatureIcon = ({ name, ...p }) => <svg {...base} width={22} height={22} {...p}>{FEATURE_PATHS[name] || FEATURE_PATHS.itinerary}</svg>;
+
+export const Close = (p) => <svg {...base} strokeWidth={2} {...p}><path d="M4.5 4.5l9 9M13.5 4.5l-9 9" /></svg>;
+export const Mail = (p) => <svg {...base} {...p}><rect x="2.5" y="4" width="13" height="10" rx="2" /><path d="M3 5.5l6 4.5 6-4.5" /></svg>;

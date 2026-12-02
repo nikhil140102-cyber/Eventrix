@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import Act from '@/components/Act.js';
 import EventFrame, { Hid, loadAdminEvent } from '@/components/EventFrame.js';
 import { Badge } from '@/components/ui.js';
 import * as A from '@/app/actions/admin.js';
@@ -54,17 +55,17 @@ export default async function RegistrationsTab({ params, searchParams }) {
           <span style={{ marginLeft: 'auto' }} className="muted small">{total} {total === 1 ? 'person' : 'people'}</span>
           {exportCsv ? <Link className="btn secondary small" href={`${here.replace('/registrations', '')}/export`}>Download CSV</Link> : null}
         </form>
-        <table className="tbl-pad">
-          <thead><tr><th>Name</th><th>Email</th><th>Company</th><th>Phone</th><th>Status</th>{groups.length ? <th>Group</th> : null}<th>Check-in</th><th>Last login</th><th>Actions</th></tr></thead>
+        <table className="tbl-pad fit">
+          <thead><tr><th>Name</th><th>Email</th><th>Company</th><th>Phone</th><th>Status</th>{groups.length ? <th>Group</th> : null}<th>Check-in</th><th className="sticky-act">Actions</th></tr></thead>
           <tbody>
             {regs.map((r) => {
               const fid = `r-${r.id}`;
               return (
                 <tr key={r.id}>
-                  <td style={{ minWidth: 200 }}>
+                  <td style={{ minWidth: 130 }}>
                     <input form={fid} name="full_name" defaultValue={r.full_name} style={{ fontWeight: 600 }} disabled={!manage} />
                   </td>
-                  <td className="small" style={{ wordBreak: 'break-all' }}>{r.email}</td>
+                  <td className="small email-cell" title={r.email}>{r.email}<div className="muted xs">Last login: {r.last_login_at ? fmt(r.last_login_at) : 'never'}</div></td>
                   <td><input form={fid} name="company" defaultValue={r.company || ''} disabled={!manage} /></td>
                   <td><input form={fid} name="phone" defaultValue={r.phone || ''} disabled={!manage} /><input form={fid} type="hidden" name="job_title" value={r.job_title || ''} /></td>
                   <td>{manage ? <select form={fid} name="status" defaultValue={r.status}>{STATUSES.map((s) => <option key={s}>{s}</option>)}</select> : <Badge>{r.status}</Badge>}</td>
@@ -75,14 +76,13 @@ export default async function RegistrationsTab({ params, searchParams }) {
                         <button className={`small ${r.status === 'attended' ? '' : 'secondary'}`}>{r.status === 'attended' ? '✓ In' : 'Check in'}</button></form>
                     ) : <span className="muted small">{r.status === 'attended' ? '✓ In' : '—'}</span>}
                   </td>
-                  <td className="muted small nowrap">{r.last_login_at ? fmt(r.last_login_at) : 'Never'}</td>
-                  <td>
+                                    <td className="sticky-act">
                     <div className="stack">
-                      {manage ? <form id={fid} action={A.updateRegistration}><Hid eventId={e.id} tab="registrations" id={r.id} /><button className="small">Save</button></form> : null}
-                      {approve && ['pending', 'waitlisted', 'rejected'].includes(r.status) ? <form action={decideRegistration}><Hid eventId={e.id} tab="registrations" id={r.id} extra={{ decision: 'approve' }} /><button className="small">Accept</button></form> : null}
-                      {approve && ['pending', 'waitlisted', 'confirmed'].includes(r.status) ? <form action={decideRegistration}><Hid eventId={e.id} tab="registrations" id={r.id} extra={{ decision: 'reject' }} /><button className="small secondary">Reject</button></form> : null}
-                      {resend ? <form action={A.resendLogin}><Hid eventId={e.id} tab="registrations" extra={{ user_id: r.user_id }} /><button className="small secondary">Resend login</button></form> : null}
-                      {manage ? <form action={A.removeRegistration}><Hid eventId={e.id} tab="registrations" id={r.id} /><button className="small danger">Remove</button></form> : null}
+                      {manage ? <form id={fid} action={A.updateRegistration}><Hid eventId={e.id} tab="registrations" id={r.id} /><Act k="save" /></form> : null}
+                      {approve && ['pending', 'waitlisted', 'rejected'].includes(r.status) ? <form action={decideRegistration}><Hid eventId={e.id} tab="registrations" id={r.id} extra={{ decision: 'approve' }} /><Act k="accept" /></form> : null}
+                      {approve && ['pending', 'waitlisted', 'confirmed'].includes(r.status) ? <form action={decideRegistration}><Hid eventId={e.id} tab="registrations" id={r.id} extra={{ decision: 'reject' }} /><Act k="reject" /></form> : null}
+                      {resend ? <form action={A.resendLogin}><Hid eventId={e.id} tab="registrations" extra={{ user_id: r.user_id }} /><Act k="resend" /></form> : null}
+                      {manage ? <form action={A.removeRegistration}><Hid eventId={e.id} tab="registrations" id={r.id} /><Act k="remove" /></form> : null}
                     </div>
                   </td>
                 </tr>

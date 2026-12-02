@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import Logo from '@/components/Logo.js';
 import { getCurrentUser } from '@/lib/auth.js';
 import { userPermissions } from '@/lib/permissions.js';
 import { logout } from '@/app/actions/auth.js';
@@ -17,7 +18,7 @@ export default async function Shell({ children, wide = false }) {
     <div className="login-bg">
       <header className="topbar">
         <Link href="/" className="brand">
-          Event<span>rix</span>
+          <Logo size={30} />
         </Link>
         <nav>
           {links.map(([href, label]) => (

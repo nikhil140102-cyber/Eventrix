@@ -20,8 +20,8 @@ export async function registerForEvent(formData) {
 
   // Light protection against someone flooding one address with emails.
   const key = `register:${email}`;
-  if (tooMany(key, 5, 60 * 60 * 1000)) redirect(url(back, { error: 'Too many attempts. Please try again later.' }));
-  recordFailure(key);
+  if (await tooMany(key, 5, 60 * 60 * 1000)) redirect(url(back, { error: 'Too many attempts. Please try again later.' }));
+  await recordFailure(key);
 
   const pw = formData.get('password') ? String(formData.get('password')) : '';
   if (pw.length < 8) redirect(url(back, { error: 'Please choose a password of at least 8 characters.' }));

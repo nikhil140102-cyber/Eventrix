@@ -10,7 +10,7 @@ import { audit } from '@/lib/audit.js';
 import { hashPassword, randomPassword } from '@/lib/passwords.js';
 import { issueTemporaryLogin, setChosenPassword } from '@/lib/credentials.js';
 import { registerAttendee } from '@/lib/registration.js';
-import { appUrl, sendTemplate } from '@/lib/mail.js';
+import { appUrl, sendEmail, sendTemplate } from '@/lib/mail.js';
 import { seedStandardPlan, TASK_STATUS, isFinished } from '@/lib/plan.js';
 import { formatFields, uniqueSlug } from '@/lib/eventfields.js';
 import { applyTemplate, cleanSettings } from '@/lib/templates.js';
@@ -463,6 +463,19 @@ export async function saveTemplate(formData) {
   if (!r) redirect(url('/admin/emails', { error: 'Unknown template.' }));
   await audit(db, user.id, 'email_template.updated', 'email_template', key);
   redirect(url('/admin/emails', { notice: 'Template saved.' }));
+}
+
+// Sends a short test email to the person pressing the button, and says plainly whether it really went out.
+export async function sendTestEmail() {
+  const user = await guard('email.template');
+  if (!process.env.SMTP_URL) {
+    redirect(url('/admin/emails', { error: 'Email sending is not switched on yet: SMTP_URL is not set on the server, so emails are only saved in the list below.' }));
+  }
+  const id = await sendEmail({ to: user.email, subject: 'Eventrix test email', body: 'If you can read this, Eventrix can send email. No action needed.', templateKey: 'test' });
+  const row = await db.one('select status, error from email_log where id = $1', [id]);
+  await audit(db, user.id, 'email.test_sent', 'email', String(id), { status: row?.status });
+  if (row?.status === 'sent') redirect(url('/admin/emails', { notice: `Test email sent to ${user.email}. Check that inbox (and spam).` }));
+  redirect(url('/admin/emails', { error: `The test email failed: ${row?.error || 'unknown error'}. Check SMTP_URL and MAIL_FROM.` }));
 }
 
 /* ---------- Users (user.manage: owners and admins) and roles (role.manage: owners) ---------- */

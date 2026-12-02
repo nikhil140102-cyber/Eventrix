@@ -1,4 +1,5 @@
 import EventFrame, { Hid, loadAdminEvent } from '@/components/EventFrame.js';
+import Act from '@/components/Act.js';
 import * as A from '@/app/actions/admin.js';
 import * as S from '@/app/actions/setup.js';
 import { db } from '@/lib/db.js';
@@ -24,8 +25,8 @@ export default async function ContactsTab({ params, searchParams }) {
     <EventFrame event={e} tab="contacts" sp={sp}>
       <div className="card tight">
         <div className="toolbar"><b>Points of contact</b><span className="muted small">Guests see the contact for their group, the general contacts, and the escalation contact with a &quot;message us and we will respond ASAP&quot; note.</span></div>
-        <table className="tbl-pad">
-          <thead><tr><th>Name</th><th>Role</th><th>Phone</th><th>WhatsApp</th><th>Email</th><th>Looks after</th><th>Escalation</th><th>Actions</th></tr></thead>
+        <table className="tbl-pad fit-c">
+          <thead><tr><th>Name</th><th>Role</th><th>Phone</th><th>WhatsApp</th><th>Email</th><th>Looks after</th><th>Escalation</th><th className="sticky-act">Actions</th></tr></thead>
           <tbody>
             {contacts.map((c) => {
               const fid = `c-${c.id}`;
@@ -38,9 +39,9 @@ export default async function ContactsTab({ params, searchParams }) {
                   <td><input form={fid} name="email" type="email" defaultValue={c.email} /></td>
                   <td>{groupSelect('group_id', fid, c.group_id)}</td>
                   <td><label className="tog"><input form={fid} type="checkbox" name="is_escalation" defaultChecked={c.is_escalation} /><i /></label></td>
-                  <td><div className="stack">
-                    <form id={fid} action={A.updateContact}><Hid eventId={e.id} tab="contacts" id={c.id} /><button className="small">Save</button></form>
-                    <form action={A.deleteContact}><Hid eventId={e.id} tab="contacts" id={c.id} /><button className="small danger">Remove</button></form>
+                  <td className="sticky-act"><div className="stack">
+                    <form id={fid} action={A.updateContact}><Hid eventId={e.id} tab="contacts" id={c.id} /><Act k="save" /></form>
+                    <form action={A.deleteContact}><Hid eventId={e.id} tab="contacts" id={c.id} /><Act k="remove" /></form>
                   </div></td>
                 </tr>
               );
@@ -67,8 +68,8 @@ export default async function ContactsTab({ params, searchParams }) {
 
       <div className="card tight">
         <div className="toolbar"><b>Guest groups</b><span className="muted small">For a bigger event, split guests into groups and give each group its own contact. For example a team of four looks after about 25 guests each.</span></div>
-        <table className="tbl-pad">
-          <thead><tr><th>Group</th><th>Guests</th><th>Actions</th></tr></thead>
+        <table className="tbl-pad fit-c">
+          <thead><tr><th>Group</th><th>Guests</th><th className="sticky-act">Actions</th></tr></thead>
           <tbody>
             {groups.map((g) => {
               const fid = `g-${g.id}`;
@@ -76,9 +77,9 @@ export default async function ContactsTab({ params, searchParams }) {
                 <tr key={g.id}>
                   <td><input form={fid} name="name" defaultValue={g.name} style={{ fontWeight: 600 }} /></td>
                   <td>{g.guests}</td>
-                  <td><div className="stack">
-                    <form id={fid} action={S.renameGroup}><Hid eventId={e.id} tab="contacts" id={g.id} /><button className="small">Save</button></form>
-                    <form action={S.deleteGroup}><Hid eventId={e.id} tab="contacts" id={g.id} /><button className="small danger">Remove</button></form>
+                  <td className="sticky-act"><div className="stack">
+                    <form id={fid} action={S.renameGroup}><Hid eventId={e.id} tab="contacts" id={g.id} /><Act k="save" /></form>
+                    <form action={S.deleteGroup}><Hid eventId={e.id} tab="contacts" id={g.id} /><Act k="remove" /></form>
                   </div></td>
                 </tr>
               );

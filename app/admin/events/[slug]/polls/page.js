@@ -1,4 +1,5 @@
 import EventFrame, { Hid, loadAdminEvent } from '@/components/EventFrame.js';
+import Act from '@/components/Act.js';
 import LiveResults from '@/components/LiveResults.js';
 import { Badge } from '@/components/ui.js';
 import * as A from '@/app/actions/admin.js';
@@ -51,9 +52,9 @@ export default async function PollsTab({ params, searchParams }) {
                         <tr key={o.id}>
                           <td><input form={fid} name="label" defaultValue={o.label} /></td>
                           <td className="muted small">{o.votes}</td>
-                          <td><div className="stack">
-                            <form id={fid} action={A.updateOption}><Hid eventId={e.id} tab="polls" id={o.id} extra={{ poll_id: p.id }} /><button className="small">Save</button></form>
-                            <form action={A.deleteOption}><Hid eventId={e.id} tab="polls" id={o.id} extra={{ poll_id: p.id }} /><button className="small danger">Remove</button></form>
+                          <td className="sticky-act"><div className="stack">
+                            <form id={fid} action={A.updateOption}><Hid eventId={e.id} tab="polls" id={o.id} extra={{ poll_id: p.id }} /><Act k="save" /></form>
+                            <form action={A.deleteOption}><Hid eventId={e.id} tab="polls" id={o.id} extra={{ poll_id: p.id }} /><Act k="remove" /></form>
                           </div></td>
                         </tr>
                       );

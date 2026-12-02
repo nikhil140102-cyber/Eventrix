@@ -1,4 +1,5 @@
 import EventFrame, { Hid, loadAdminEvent } from '@/components/EventFrame.js';
+import Act from '@/components/Act.js';
 import * as S from '@/app/actions/setup.js';
 import { db } from '@/lib/db.js';
 import { appUrl } from '@/lib/mail.js';
@@ -73,7 +74,7 @@ export default async function SetupTab({ params, searchParams }) {
       <div className="card tight">
         <div className="toolbar"><b>Landing pages</b><span className="muted small">The pages where guests register for this event. More than one is fine (for example the Avacast site and a client&apos;s own page).</span></div>
         <table className="tbl-pad">
-          <thead><tr><th>Address</th><th>Label</th><th>Source</th><th>Actions</th></tr></thead>
+          <thead><tr><th>Address</th><th>Label</th><th>Source</th><th className="sticky-act">Actions</th></tr></thead>
           <tbody>
             {links.map((l) => {
               const fid = `l-${l.id}`;
@@ -82,9 +83,9 @@ export default async function SetupTab({ params, searchParams }) {
                   <td style={{ minWidth: 260 }}><input form={fid} name="url" type="url" defaultValue={l.url} /></td>
                   <td><input form={fid} name="label" defaultValue={l.label} /></td>
                   <td><input form={fid} name="source" defaultValue={l.source} placeholder="Website, HubSpot, client..." /></td>
-                  <td><div className="stack">
-                    <form id={fid} action={S.updateLandingLink}><Hid eventId={e.id} tab="setup" id={l.id} /><button className="small">Save</button></form>
-                    <form action={S.deleteLandingLink}><Hid eventId={e.id} tab="setup" id={l.id} /><button className="small danger">Remove</button></form>
+                  <td className="sticky-act"><div className="stack">
+                    <form id={fid} action={S.updateLandingLink}><Hid eventId={e.id} tab="setup" id={l.id} /><Act k="save" /></form>
+                    <form action={S.deleteLandingLink}><Hid eventId={e.id} tab="setup" id={l.id} /><Act k="remove" /></form>
                   </div></td>
                 </tr>
               );
@@ -128,7 +129,7 @@ export default async function SetupTab({ params, searchParams }) {
       <div className="card tight">
         <div className="toolbar"><b>Others</b><span className="muted small">Extras that do not fit a standard section, for example driver or pickup details. Leave the guest empty to show it to everyone.</span></div>
         <table className="tbl-pad">
-          <thead><tr><th>Title</th><th>Details</th><th>For</th><th>Actions</th></tr></thead>
+          <thead><tr><th>Title</th><th>Details</th><th>For</th><th className="sticky-act">Actions</th></tr></thead>
           <tbody>
             {extras.map((x) => {
               const fid = `x-${x.id}`;
@@ -137,9 +138,9 @@ export default async function SetupTab({ params, searchParams }) {
                   <td><input form={fid} name="title" defaultValue={x.title} style={{ fontWeight: 600 }} /></td>
                   <td style={{ minWidth: 280 }}><input form={fid} name="details" defaultValue={x.details} /></td>
                   <td className="muted small">{x.user_id ? x.full_name || 'One guest' : 'Everyone'}</td>
-                  <td><div className="stack">
-                    <form id={fid} action={S.updateExtra}><Hid eventId={e.id} tab="setup" id={x.id} /><button className="small">Save</button></form>
-                    <form action={S.deleteExtra}><Hid eventId={e.id} tab="setup" id={x.id} /><button className="small danger">Remove</button></form>
+                  <td className="sticky-act"><div className="stack">
+                    <form id={fid} action={S.updateExtra}><Hid eventId={e.id} tab="setup" id={x.id} /><Act k="save" /></form>
+                    <form action={S.deleteExtra}><Hid eventId={e.id} tab="setup" id={x.id} /><Act k="remove" /></form>
                   </div></td>
                 </tr>
               );

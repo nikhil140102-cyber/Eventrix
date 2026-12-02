@@ -1,4 +1,5 @@
 import EventFrame, { Hid, loadAdminEvent } from '@/components/EventFrame.js';
+import Act from '@/components/Act.js';
 import * as S from '@/app/actions/setup.js';
 import { db } from '@/lib/db.js';
 import { toInput } from '@/lib/format.js';
@@ -19,8 +20,8 @@ export default async function TravelTab({ params, searchParams }) {
     <EventFrame event={e} tab="travel" sp={sp}>
       <div className="card tight">
         <div className="toolbar"><b>Tickets and hotel stay</b><span className="muted small">Type in what you handle for each guest. A guest only sees the parts you add (flights only, or hotel only). If something changes, set the status to changed or delayed and edit the details.</span></div>
-        <table className="tbl-pad">
-          <thead><tr><th>Guest</th><th>Kind</th><th>Provider</th><th>Reference</th><th>Details</th><th>From</th><th>To</th><th>Status</th><th>Actions</th></tr></thead>
+        <table className="tbl-pad sticky-first">
+          <thead><tr><th>Guest</th><th>Kind</th><th>Provider</th><th>Reference</th><th>Details</th><th>From</th><th>To</th><th>Status</th><th className="sticky-act">Actions</th></tr></thead>
           <tbody>
             {rows.map((b) => {
               const fid = `b-${b.id}`;
@@ -34,9 +35,9 @@ export default async function TravelTab({ params, searchParams }) {
                   <td><input form={fid} name="starts_at" type="datetime-local" defaultValue={toInput(b.starts_at)} /></td>
                   <td><input form={fid} name="ends_at" type="datetime-local" defaultValue={toInput(b.ends_at)} /></td>
                   <td><select form={fid} name="status" defaultValue={b.status}>{STATUS.map((s) => <option key={s}>{s}</option>)}</select></td>
-                  <td><div className="stack">
-                    <form id={fid} action={S.updateBooking}><Hid eventId={e.id} tab="travel" id={b.id} /><button className="small">Save</button></form>
-                    <form action={S.deleteBooking}><Hid eventId={e.id} tab="travel" id={b.id} /><button className="small danger">Remove</button></form>
+                  <td className="sticky-act"><div className="stack">
+                    <form id={fid} action={S.updateBooking}><Hid eventId={e.id} tab="travel" id={b.id} /><Act k="save" /></form>
+                    <form action={S.deleteBooking}><Hid eventId={e.id} tab="travel" id={b.id} /><Act k="remove" /></form>
                   </div></td>
                 </tr>
               );

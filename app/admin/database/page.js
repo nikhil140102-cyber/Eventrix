@@ -65,8 +65,10 @@ export default async function DatabasePage({ searchParams }) {
           </select>
           <button className="secondary small">Filter</button>
           {f.q || f.event || f.source || f.attended || f.contact !== 'ok' ? <Link className="muted small" href="/admin/database">Clear</Link> : null}
-          <span style={{ marginLeft: 'auto' }} className="muted small">{total} {total === 1 ? 'person' : 'people'}</span>
-          {canExport ? <Link className="btn secondary small" href={exportHref}>Download CSV</Link> : null}
+          <span className="tb-right">
+            <span className="muted small">{total} {total === 1 ? 'person' : 'people'}</span>
+            {canExport ? <Link className="btn secondary small" href={exportHref}>Download CSV</Link> : null}
+          </span>
         </form>
 
         <table className="tbl-pad">

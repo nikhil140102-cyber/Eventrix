@@ -15,14 +15,14 @@ export async function login(formData) {
   const next = safeNext(str(formData, 'next'));
   const key = `login:${email}`;
 
-  if (tooMany(key)) {
+  if (await tooMany(key)) {
     redirect(url('/login', { error: 'Too many attempts. Please try again in 15 minutes.', next }));
   }
 
   const user = await db.one('select * from users where lower(email) = $1', [email]);
   const ok = user && user.status !== 'disabled' && (await verifyPassword(password, user.password_hash));
   if (!ok) {
-    recordFailure(key);
+    await recordFailure(key);
     redirect(url('/login', { error: 'Email or password is incorrect.', next }));
   }
 
@@ -34,7 +34,7 @@ export async function login(formData) {
     redirect(url('/login', { error: 'Your temporary password has expired. Use "Resend my login" below.', next }));
   }
 
-  clearFailures(key);
+  await clearFailures(key);
   await db.query('update users set last_login_at = now() where id = $1', [user.id]);
   await createSession(user.id);
   if (user.must_change_password) redirect('/change-password');
@@ -82,8 +82,8 @@ export async function skipPasswordChange() {
 export async function forgotPassword(formData) {
   const email = str(formData, 'email').toLowerCase();
   const key = `forgot:${email}`;
-  if (!tooMany(key, 3, 60 * 60 * 1000)) {
-    recordFailure(key);
+  if (!(await tooMany(key, 3, 60 * 60 * 1000))) {
+    await recordFailure(key);
     const user = await db.one(`select id, full_name, email from users where lower(email) = $1 and status <> 'disabled'`, [email]);
     if (user) {
       await issueTemporaryLogin(user, 'login_reset');

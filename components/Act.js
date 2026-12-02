@@ -1,0 +1,20 @@
+import { Check, Close, Mail, Save, Trash } from '@/components/icons.js';
+
+// Compact icon button for table rows. The word is kept (hidden visually) for screen readers and tooltips.
+const KINDS = {
+  save: [Save, 'Save', ''],
+  remove: [Trash, 'Remove', 'danger'],
+  accept: [Check, 'Accept', ''],
+  reject: [Close, 'Reject', 'secondary'],
+  resend: [Mail, 'Resend login', 'secondary'],
+};
+
+export default function Act({ k }) {
+  const [Icon, label, variant] = KINDS[k];
+  return (
+    <button className={`small ib ${variant}`.trim()} title={label}>
+      <Icon />
+      <span className="sr">{label}</span>
+    </button>
+  );
+}

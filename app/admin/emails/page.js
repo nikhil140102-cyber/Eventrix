@@ -1,6 +1,6 @@
 import Dash from '@/components/Dash.js';
 import { Alert, Badge, PageHead } from '@/components/ui.js';
-import { saveTemplate } from '@/app/actions/admin.js';
+import { saveTemplate, sendTestEmail } from '@/app/actions/admin.js';
 import { requireUser } from '@/lib/auth.js';
 import { can } from '@/lib/permissions.js';
 import { db } from '@/lib/db.js';
@@ -20,6 +20,13 @@ export default async function EmailsPage({ searchParams }) {
     <Dash active="emails">
       <PageHead title="Emails" sub="Edit the wording of every email, including the samples used by each event's Email tab. Placeholders: {{name}}, {{email}}, {{company}}, {{event}}, {{date}}, {{venue}}, {{join_link}} (the online link, empty for in-person events), {{password}}, {{login_url}}, {{register_url}}, {{expires}}, {{review_url}}, and {{access}} (the login block in the acceptance email)." />
       <Alert error={sp.error} notice={sp.notice} />
+      <div className={`card flat mailstate ${process.env.SMTP_URL ? 'ok' : 'warn'}`}>
+        <div>
+          <b>{process.env.SMTP_URL ? 'Email sending is on' : 'Email sending is not set up'}</b>
+          <p className="muted small" style={{ margin: '2px 0 0' }}>{process.env.SMTP_URL ? 'Emails are saved in the list below and sent through your mail server.' : 'Right now emails are only saved in the list below and nobody receives them. Add SMTP_URL (and MAIL_FROM) in your Vercel settings to send them for real.'}</p>
+        </div>
+        {canEdit ? <form action={sendTestEmail}><button className="small secondary" style={{ marginTop: 0 }}>Send me a test email</button></form> : null}
+      </div>
       <div className="grid even">
         {templates.map((t) => (
           <form key={t.key} action={saveTemplate} className="card flat">

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import Logo from '@/components/Logo.js';
 import { requireUser } from '@/lib/auth.js';
 import { eventScope, userPermissions, userRoles } from '@/lib/permissions.js';
 import { db } from '@/lib/db.js';
@@ -51,7 +52,7 @@ export default async function Dash({ active, children }) {
   return (
     <div className="app">
       <aside className="side">
-        <Link href="/" className="logo"><i>E</i>Eventrix</Link>
+        <Link href="/" className="logo"><Logo size={30} /></Link>
 
         {isAdmin ? (
           <>

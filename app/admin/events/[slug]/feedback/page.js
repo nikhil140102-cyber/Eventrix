@@ -1,4 +1,5 @@
 import EventFrame, { Hid, loadAdminEvent } from '@/components/EventFrame.js';
+import Act from '@/components/Act.js';
 import * as A from '@/app/actions/admin.js';
 import { can } from '@/lib/permissions.js';
 import { db } from '@/lib/db.js';
@@ -31,7 +32,7 @@ export default async function FeedbackTab({ params, searchParams }) {
               <button className="small" style={{ marginTop: 0 }}>Save form</button>
             </form>
             <table className="tbl-pad">
-              <thead><tr><th style={{ width: 70 }}>Order</th><th>Question</th><th>Type</th><th>Actions</th></tr></thead>
+              <thead><tr><th style={{ width: 70 }}>Order</th><th>Question</th><th>Type</th><th className="sticky-act">Actions</th></tr></thead>
               <tbody>
                 {questions.map((q) => {
                   const fid = `q-${q.id}`;
@@ -40,9 +41,9 @@ export default async function FeedbackTab({ params, searchParams }) {
                       <td><input form={fid} name="position" type="number" defaultValue={q.position} /></td>
                       <td><input form={fid} name="prompt" defaultValue={q.prompt} /></td>
                       <td className="muted small">{q.kind === 'rating' ? 'Rating 1–5' : 'Free text'}</td>
-                      <td><div className="stack">
-                        <form id={fid} action={A.updateFeedbackQuestion}><Hid eventId={e.id} tab="feedback" id={q.id} /><button className="small">Save</button></form>
-                        <form action={A.deleteFeedbackQuestion}><Hid eventId={e.id} tab="feedback" id={q.id} /><button className="small danger">Remove</button></form>
+                      <td className="sticky-act"><div className="stack">
+                        <form id={fid} action={A.updateFeedbackQuestion}><Hid eventId={e.id} tab="feedback" id={q.id} /><Act k="save" /></form>
+                        <form action={A.deleteFeedbackQuestion}><Hid eventId={e.id} tab="feedback" id={q.id} /><Act k="remove" /></form>
                       </div></td>
                     </tr>
                   );
