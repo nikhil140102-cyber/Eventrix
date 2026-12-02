@@ -32,7 +32,7 @@ export default async function ImportCard({ event, kind, action, importId, as }) 
         </div>
       ) : null}
 
-      <details className="card" open={!run}>
+      <details className="card" open>
         <summary style={{ cursor: 'pointer', fontWeight: 700 }}>Import {reg ? 'registrations' : hosts ? 'hosts' : 'guests'} from Excel or CSV</summary>
         <p className="muted small" style={{ marginTop: 10 }}>
           {reg ? 'Export the registration form from your website as an Excel or CSV sheet and upload it here.' : hosts ? 'Upload your host list (the people from your side) as an Excel or CSV sheet. Everyone in it is added as a host.' : 'Upload your guest list as an Excel or CSV sheet.'} The first row must hold the column names. Not sure of the layout?

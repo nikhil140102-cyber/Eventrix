@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import Logo from '@/components/Logo.js';
 import MobileNav from '@/components/MobileNav.js';
+import SideToggle from '@/components/SideToggle.js';
 import { requireUser } from '@/lib/auth.js';
 import { eventScope, userPermissions, userRoles } from '@/lib/permissions.js';
 import { db } from '@/lib/db.js';
@@ -65,7 +66,10 @@ export default async function Dash({ active, children }) {
   return (
     <div className="app">
       <aside className="side">
-        <Link href="/" className="logo"><Logo size={30} /></Link>
+        <div className="side-head">
+          <Link href="/" className="logo"><Logo size={30} /></Link>
+          <SideToggle />
+        </div>
 
         {isAdmin ? (
           <>

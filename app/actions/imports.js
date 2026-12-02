@@ -7,7 +7,8 @@ import { isEmail, isUuid } from '@/lib/format.js';
 import { audit } from '@/lib/audit.js';
 import { registerAttendee } from '@/lib/registration.js';
 import { readSheet } from '@/lib/spreadsheet.js';
-import { money } from '@/lib/money.js';
+import { money, money0 } from '@/lib/money.js';
+import { fromInput } from '@/lib/format.js';
 import { tabOfCategory } from '@/lib/quotegroups.js';
 
 // Every export here is callable from the browser, so each one checks its own permission.
@@ -204,4 +205,147 @@ export async function importQuotes(formData) {
   if (already) parts.push(`${already} already there`);
   if (problems.length) parts.push(`${problems.length} skipped: ${problems.slice(0, 4).join('; ')}${problems.length > 4 ? '...' : ''}`);
   redirect(here(created || !problems.length ? { notice: `${parts.join('. ')}.` } : { error: `${parts.join('. ')}.` }));
+}
+
+/* ---------- Budget lines, hotel and flight options, itinerary (per event) ---------- */
+
+// Reads the upload for one of these modules, or redirects back to `here` with a clear message.
+async function readModuleUpload(formData, here, mode, needs, needLabel) {
+  const file = formData.get('file');
+  if (!file || typeof file === 'string' || !file.size) redirect(here({ error: 'Please choose an Excel (.xlsx) or CSV file to import.' }));
+  if (file.size > MAX_BYTES) redirect(here({ error: 'That file is larger than 4 MB. Split it into smaller files.' }));
+  let sheet;
+  try { sheet = await readSheet(Buffer.from(await file.arrayBuffer()), file.name, mode); }
+  catch (err) { redirect(here({ error: err.message && err.message.startsWith('Please upload') ? err.message : 'We could not read that file. Save it again as .xlsx or .csv and try once more.' })); }
+  if (sheet.rows.length === 0) redirect(here({ error: 'The file has no rows below the header row.' }));
+  if (sheet.rows.length > MAX_ROWS) redirect(here({ error: `The file has ${sheet.rows.length} rows. Please import at most ${MAX_ROWS} at a time.` }));
+  if (!sheet.has.has(needs)) redirect(here({ error: `The first row must contain column names, including ${needLabel}. Download the sample sheet to see the layout.` }));
+  return { sheet, filename: file.name };
+}
+function finishImport(here, noun, created, already, problems) {
+  const parts = [`${created} ${noun}${created === 1 ? '' : 's'} imported`];
+  if (already) parts.push(`${already} already there`);
+  if (problems.length) parts.push(`${problems.length} skipped: ${problems.slice(0, 4).join('; ')}${problems.length > 4 ? '...' : ''}`);
+  redirect(here(created || !problems.length ? { notice: `${parts.join('. ')}.` } : { error: `${parts.join('. ')}.` }));
+}
+// "2027-03-17", "17/03/2027" or an Excel date -> "2027-03-17" ('' when not a date). Also returns the time part as "HH:MM" when there is one.
+function dayAndTime(v) {
+  const t = String(v || '').trim();
+  let m = t.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T\s]+(\d{1,2}):(\d{2}))?/);
+  let day = '', hh = '', mm = '';
+  if (m) { day = `${m[1]}-${m[2]}-${m[3]}`; hh = m[4] || ''; mm = m[5] || ''; }
+  else {
+    m = t.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})(?:[T\s]+(\d{1,2}):(\d{2}))?/);
+    if (m) { day = `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`; hh = m[4] || ''; mm = m[5] || ''; }
+  }
+  if (!day) return { day: '', time: '' };
+  const dt = new Date(`${day}T00:00:00Z`);
+  if (Number.isNaN(dt.getTime()) || dt.toISOString().slice(0, 10) !== day) return { day: '', time: '' };
+  return { day, time: hh ? `${hh.padStart(2, '0')}:${mm}` : '' };
+}
+// "07:30", "7:30 PM" or an Excel time cell -> "07:30" ('' when not a time).
+function timeOf(v) {
+  const m = String(v || '').match(/(\d{1,2}):(\d{2})/);
+  if (!m) return '';
+  let h = Number(m[1]);
+  if (/pm/i.test(String(v)) && h < 12) h += 12;
+  if (/am/i.test(String(v)) && h === 12) h = 0;
+  return h > 23 || Number(m[2]) > 59 ? '' : `${String(h).padStart(2, '0')}:${m[2]}`;
+}
+
+export async function importBudgetLines(formData) {
+  const e = await loadEvent(formData);
+  const actor = await guard('budget.manage', e.id);
+  const here = (p = {}) => url(`/admin/events/${e.slug}/budget`, p);
+  const { sheet, filename } = await readModuleUpload(formData, here, 'lines', 'item', 'an Item column');
+  const have = await db.rows('select lower(item) as i, immediate, later from budget_lines where event_id = $1', [e.id]);
+  const keys = new Set(have.map((l) => `${l.i}|${Number(l.immediate)}|${Number(l.later)}`));
+  let created = 0, already = 0;
+  const problems = [];
+  for (const r of sheet.rows) {
+    const item = String(r.item || '').trim().slice(0, 120);
+    if (!item) { problems.push(`row ${r._row}: no item`); continue; }
+    const amt = (v) => (String(v ?? '').trim() === '' ? 0 : money(v));
+    const now = amt(r.immediate), later = amt(r.later);
+    if (now == null || later == null) { problems.push(`row ${r._row}: an amount is not a number`); continue; }
+    const key = `${item.toLowerCase()}|${now}|${later}`;
+    if (keys.has(key)) { already++; continue; }
+    keys.add(key);
+    await db.query(
+      `insert into budget_lines (event_id, item, immediate, later, payment_mode, position) values ($1,$2,$3,$4,$5,(select coalesce(max(position),0)+1 from budget_lines where event_id = $1))`,
+      [e.id, item, now, later, String(r.payment_mode || '').trim().slice(0, 40)]
+    );
+    created++;
+  }
+  await audit(db, actor.id, 'budget.lines_imported', 'event', e.id, { filename, created, already, skipped: problems.length });
+  finishImport(here, 'budget line', created, already, problems);
+}
+
+export async function importTravelOptions(formData) {
+  const e = await loadEvent(formData);
+  const actor = await guard('travel.manage', e.id);
+  const here = (p = {}) => url(`/admin/events/${e.slug}/hotel`, p);
+  const { sheet, filename } = await readModuleUpload(formData, here, 'options', 'name', 'a Name column (the airline or hotel)');
+  const have = await db.rows('select kind, lower(name) as n, lower(leg) as l, flight_no, on_date, check_in from travel_options where event_id = $1', [e.id]);
+  const d = (x) => (x ? new Date(x).toISOString().slice(0, 10) : '');
+  const keys = new Set(have.map((o) => `${o.kind}|${o.n}|${o.l}|${String(o.flight_no).toLowerCase()}|${d(o.on_date)}|${d(o.check_in)}`));
+  let created = 0, already = 0;
+  const problems = [];
+  for (const r of sheet.rows) {
+    const name = String(r.name || '').trim().slice(0, 120);
+    if (!name) { problems.push(`row ${r._row}: no name`); continue; }
+    const t = String(r.kind || '').trim().toLowerCase();
+    const kind = /hotel|stay|room/.test(t) ? 'hotel' : /flight|air/.test(t) ? 'flight' : (r.check_in || r.room_type || r.address) ? 'hotel' : 'flight';
+    const price = String(r.price ?? '').trim() === '' ? null : money(r.price);
+    if (String(r.price ?? '').trim() !== '' && price == null) { problems.push(`row ${r._row}: price is not a number`); continue; }
+    const rooms = Number.parseInt(String(r.rooms || ''), 10);
+    const onDate = dayAndTime(r.on_date).day || null, arrOn = dayAndTime(r.arr_on).day || null;
+    const ci = dayAndTime(r.check_in).day || null, co = dayAndTime(r.check_out).day || null;
+    const leg = String(r.leg || '').trim().slice(0, 80), fno = String(r.flight_no || '').trim().slice(0, 20).toUpperCase();
+    const key = `${kind}|${name.toLowerCase()}|${leg.toLowerCase()}|${fno.toLowerCase()}|${onDate || ''}|${ci || ''}`;
+    if (keys.has(key)) { already++; continue; }
+    keys.add(key);
+    await db.query(
+      `insert into travel_options (event_id, kind, leg, name, on_date, dep_time, arr_time, distance, price, notes, flight_no, arr_on, check_in, check_out, room_type, rooms, address, contact, position)
+       values ($1,$2,$3,$4,$5::date,$6,$7,$8,$9,$10,$11,$12::date,$13::date,$14::date,$15,$16,$17,$18,(select coalesce(max(position),0)+1 from travel_options where event_id = $1 and kind = $2))`,
+      [e.id, kind, leg, name, onDate, timeOf(r.dep_time), timeOf(r.arr_time), String(r.distance || '').trim().slice(0, 120), price, String(r.notes || '').trim().slice(0, 300),
+        fno, arrOn, ci, co, String(r.room_type || '').trim().slice(0, 80), Number.isFinite(rooms) && rooms > 0 && rooms < 10000 ? rooms : null,
+        String(r.address || '').trim().slice(0, 200), String(r.contact || '').trim().slice(0, 80)]
+    );
+    created++;
+  }
+  await audit(db, actor.id, 'travel.options_imported', 'event', e.id, { filename, created, already, skipped: problems.length });
+  finishImport(here, 'flight or hotel option', created, already, problems);
+}
+
+const ITEM_TYPES = ['session', 'flight', 'pickup', 'transfer', 'hotel', 'meal', 'other'];
+export async function importItinerary(formData) {
+  const e = await loadEvent(formData);
+  const actor = await guard('itinerary.manage', e.id);
+  const here = (p = {}) => url(`/admin/events/${e.slug}/itinerary`, p);
+  const { sheet, filename } = await readModuleUpload(formData, here, 'itinerary', 'title', 'a Title column');
+  const have = await db.rows('select type, lower(title) as t, starts_at from itinerary_items where event_id = $1 and user_id is null and group_id is null', [e.id]);
+  const keys = new Set(have.map((i) => `${i.type}|${i.t}|${i.starts_at ? new Date(i.starts_at).toISOString() : ''}`));
+  let created = 0, already = 0;
+  const problems = [];
+  for (const r of sheet.rows) {
+    const title = String(r.title || '').trim().slice(0, 200);
+    if (!title) { problems.push(`row ${r._row}: no title`); continue; }
+    const type = String(r.type || '').trim().toLowerCase() || 'session';
+    if (!ITEM_TYPES.includes(type)) { problems.push(`row ${r._row}: unknown type "${type.slice(0, 20)}"`); continue; }
+    const when = (v) => { const x = dayAndTime(v); return x.day ? fromInput(`${x.day}T${x.time || '00:00'}`) : null; };
+    const startsRaw = String(r.starts_at || '').trim(), endsRaw = String(r.ends_at || '').trim();
+    const starts = when(startsRaw), ends = when(endsRaw);
+    if ((startsRaw && !starts) || (endsRaw && !ends)) { problems.push(`row ${r._row}: the date is not written like 2027-03-17 08:00`); continue; }
+    const key = `${type}|${title.toLowerCase()}|${starts || ''}`;
+    if (keys.has(key)) { already++; continue; }
+    keys.add(key);
+    await db.query(
+      `insert into itinerary_items (event_id, user_id, group_id, type, title, starts_at, ends_at, location, notes) values ($1,null,null,$2,$3,$4,$5,$6,$7)`,
+      [e.id, type, title, starts, ends, String(r.location || '').trim().slice(0, 200), String(r.notes || '').trim().slice(0, 500)]
+    );
+    created++;
+  }
+  await audit(db, actor.id, 'itinerary.imported', 'event', e.id, { filename, created, already, skipped: problems.length });
+  finishImport(here, 'itinerary item', created, already, problems);
 }

@@ -307,4 +307,61 @@ fq=form(ad,Q+'?tab=venue',['tab','file'])
 r=cl.s.post(B+Q,files={fq[0]:(None,''),'tab':(None,'venue'),'file':('hack.csv',b'Vendor,Amount\nHacked Co,1\n')},allow_redirects=False)
 T('client cannot import quotes by replaying the action', all('Hacked Co' not in ad.get(Q+'?tab='+t).text for t in ('venue','meals','gifts','other')))
 
+
+# ---- Import buttons everywhere + more module imports (budget lines, flights and hotels, itinerary)
+for path,label in ((D+'/registrations','Import registrations'),(G,'Import guests'),(D+'/hosts','Import hosts'),(D+'/budget','Import budget lines'),(D+'/hotel','Import flights and hotels'),(D+'/itinerary','Import the itinerary')):
+    pgt=ad.get(path).text
+    T(f'{label}: visible import button', label in pgt and 'type="file"' in pgt and '>Import<' in pgt.replace('>Import</button>','>Import<') , path)
+T('registrations import stays open after an import', '<details class="card" open' in ad.get(D+'/registrations?'+loc(rr).split('?')[1]).text)
+for tab in ('venue','meals','gifts','other'):
+    pgt=ad.get(Q+'?tab='+tab).text
+    T(f'quotes {tab}: Import button in the header and an always-open card', 'href="#import"' in pgt and 'id="import"' in pgt and '>Import</button>' in pgt)
+bt=ad.get(Q+'?tab=meals').text
+T('Hide expired is a switch, not the round tick', '<label class="tog"><input type="checkbox" name="show"' in bt and 'class="check"' not in bt)
+for k,perm in (('budget_lines','budget'),('hotel_flights','travel'),('itinerary','itinerary')):
+    x=ad.get(E+f'/template?kind={k}&format=xlsx'); T(f'{k} demo sheet downloads', x.status_code==200 and x.content[:2]==b'PK')
+    T(f'client cannot download the {k} sheet', cl.get(E+f'/template?kind={k}&format=xlsx').status_code in (401,403,302,307))
+def counts(l): return [int(n) for n in re.findall(r'(\d+) (?:budget lines?|flight or hotel options?|itinerary items?) imported(?:\. (\d+) already there)?',l)[0] if n] if re.search(r'imported',l) else []
+# budget lines
+bsheet=ad.get(E+'/template?kind=budget_lines&format=xlsx').content
+r=up(ad,D+'/budget',['event_id','file'],'lines.xlsx',bsheet,page=D+'/budget'); t1=loc(r)
+T('budget lines demo sheet imported', 'imported' in t1 and 'skipped' not in t1 and 'notice' in r.headers.get('location','').lower() or 'imported' in t1, t1)
+nb=sum(counts(t1)); T('7 lines imported or already there', nb==7, t1)
+bp=ad.get(D+'/budget').text
+T('imported lines carry their amounts (headers with (Rs) understood)', 'value="Venue booking"' in bp and bp.count('value="120000"')>=2 and 'value="Bank transfer"' in bp)
+r=up(ad,D+'/budget',['event_id','file'],'lines.xlsx',bsheet,page=D+'/budget'); T('re-import adds nothing', '0 budget lines imported' in loc(r) and '7 already there' in loc(r), loc(r))
+r=up(ad,D+'/budget',['event_id','file'],'x.csv',b'Item,Now,Later\nPhotobooth,"Rs 10,000",abc\n,5,5\nBanners,2000,\n',page=D+'/budget')
+T('budget csv: bad amount and missing item are skipped with reasons', '1 budget line imported' in loc(r) and '2 skipped' in loc(r) and 'row 2: an amount is not a number' in loc(r) and 'row 3: no item' in loc(r), loc(r))
+T('budget csv amounts read', 'value="Banners"' in ad.get(D+'/budget').text)
+r=up(ad,D+'/budget',['event_id','file'],'x.csv',b'Foo,Bar\n1,2\n',page=D+'/budget'); T('no Item column refused', 'Item column' in loc(r))
+# hotel and flights
+hsheet=ad.get(E+'/template?kind=hotel_flights&format=xlsx').content
+r=up(ad,D+'/hotel',['event_id','file'],'hf.xlsx',hsheet,page=D+'/hotel'); t2=loc(r)
+T('flights and hotels demo sheet imported without skips', 'imported' in t2 and 'skipped' not in t2, t2)
+T('6 options imported or already there', sum(counts(t2))==6, t2)
+hp=ad.get(D+'/hotel').text
+T('flight details imported', 'value="6E 204"' in hp and 'value="Delhi to Jaipur"' in hp and 'value="07:30"' in hp and 'value="08:40"' in hp)
+T('hotel details imported', 'value="Pink City Inn"' in hp and 'value="Bani Park, Jaipur"' in hp and 'value="Standard double"' in hp and 'value="2027-03-19"' in hp)
+r=up(ad,D+'/hotel',['event_id','file'],'hf.xlsx',hsheet,page=D+'/hotel'); T('re-import adds nothing', '0 flight or hotel options imported' in loc(r) and '6 already there' in loc(r), loc(r))
+r=up(ad,D+'/hotel',['event_id','file'],'x.csv',b'Type,Name,Flight no,Departs on,Departs at,Price\nFlight,Vistara,uk 701,18/03/2027,7:05 PM,abc\nFlight,Vistara,uk 702,18/03/2027,7:05 PM,4500\n,,x,,,\n',page=D+'/hotel')
+T('flight csv: bad price skipped, PM time and day-first date read', '1 flight or hotel option imported' in loc(r) and '2 skipped' in loc(r) and 'price is not a number' in loc(r), loc(r))
+hp=ad.get(D+'/hotel').text
+T('time 19:05, number upper-cased and date stored', 'value="UK 702"' in hp and 'value="19:05"' in hp and 'value="2027-03-18"' in hp)
+# itinerary
+isheet=ad.get(E+'/template?kind=itinerary&format=xlsx').content
+r=up(ad,D+'/itinerary',['event_id','file'],'it.xlsx',isheet,page=D+'/itinerary'); t3=loc(r)
+T('itinerary demo sheet imported without skips', 'imported' in t3 and 'skipped' not in t3 and sum(counts(t3))==7, t3)
+ip=ad.get(D+'/itinerary').text
+T('itinerary items, times and place imported', 'value="Transfer to the airport"' in ip and 'value="2027-03-18T18:30"' in ip and 'value="2027-03-18T20:00"' in ip and 'value="Hotel lobby"' in ip and 'value="Vans leave every 30 minutes"' in ip)
+r=up(ad,D+'/itinerary',['event_id','file'],'it.xlsx',isheet,page=D+'/itinerary'); T('re-import adds nothing', '0 itinerary items imported' in loc(r) and '7 already there' in loc(r), loc(r))
+r=up(ad,D+'/itinerary',['event_id','file'],'x.csv',b'Type,Title,Starts\nteleport,Beam,2027-03-17 10:00\nmeal,Tea,17/03/2027 16:30\nmeal,Late,someday\n,No type,\n',page=D+'/itinerary')
+T('itinerary csv: unknown type and bad date skipped, blank type = session', '2 itinerary items imported' in loc(r) and '2 skipped' in loc(r) and 'unknown type' in loc(r), loc(r))
+T('day-first date with time read', 'value="2027-03-17T16:30"' in ad.get(D+'/itinerary').text)
+# permissions on the actions themselves
+for path,page_,name in ((D+'/budget',D+'/budget','Hacked Line'),(D+'/hotel',D+'/hotel','Hacked Hotel'),(D+'/itinerary',D+'/itinerary','Hacked Item')):
+    f=form(ad,page_,['event_id','file'])
+    hdr={'budget':b'Item\n','hotel':b'Name\n','itinerary':b'Title\n'}[path.rsplit('/',1)[1]]
+    for who,c in (('client',cl),('vendor',vd),('attendee',at),('reception',rc)):
+        c.s.post(B+path,files={f[0]:(None,''),'event_id':(None,f[1]['event_id']),'file':('h.csv',hdr+name.encode()+b'\n')},allow_redirects=False)
+    T(f'{path.rsplit("/",1)[1]}: other roles cannot import by replaying the action', name not in ad.get(path).text.replace('&quot;','"'))
 print(f'PASSED {P} FAILED {F}')

@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { usePathname } from 'next/navigation';
 
-// The menu button in the top bar. On a phone it slides the sidebar in over the page; on a computer it shrinks the
+// The menu button (top bar on a phone; on a computer it sits in the sidebar, see SideToggle). On a phone it slides the sidebar in over the page; on a computer it shrinks the
 // sidebar to icons and back (like YouTube) and remembers the choice. It only toggles classes on <body>; the CSS does the rest.
 const MOBILE = '(max-width: 900px)';
 
@@ -35,9 +35,15 @@ export default function MobileNav() {
     });
   };
 
+  // The sidebar's own button (SideToggle, next to the logo) asks this component to do the toggling.
+  useEffect(() => {
+    window.addEventListener('eventrix:menu', click);
+    return () => window.removeEventListener('eventrix:menu', click);
+  });
+
   return (
     <>
-      <button type="button" className="hamb" aria-label="Show or hide the menu" aria-expanded={open || !mini} onClick={click}>
+      <button type="button" className="hamb hamb-top" aria-label="Show or hide the menu" aria-expanded={open || !mini} onClick={click}>
         <span /><span /><span />
       </button>
       {/* portal: .top has its own stacking context and blur, which would trap a fixed scrim */}

@@ -3,6 +3,7 @@ import Dash from '@/components/Dash.js';
 import Act from '@/components/Act.js';
 import * as Q from '@/app/actions/quotes.js';
 import { importQuotes } from '@/app/actions/imports.js';
+import SheetImport from '@/components/SheetImport.js';
 import { Alert, PageHead } from '@/components/ui.js';
 import { requireUser } from '@/lib/auth.js';
 import { can } from '@/lib/permissions.js';
@@ -78,13 +79,13 @@ export default async function BudgetHome({ searchParams }) {
       </nav>
 
       <div className="card tight">
-        <div className="toolbar"><b>{cur.label}</b><span className="muted small">{cur.blurb} {quotes.length} {quotes.length === 1 ? 'quote' : 'quotes'}{cat ? ` in ${cat}` : ''}{quotes.length ? ` · ₹${inr(total)} together` : ''}</span></div>
-        <form className="toolbar" method="get">
+        <div className="toolbar"><b>{cur.label}</b><span className="muted small">{cur.blurb} {quotes.length} {quotes.length === 1 ? 'quote' : 'quotes'}{cat ? ` in ${cat}` : ''}{quotes.length ? ` · ₹${inr(total)} together` : ''}</span>{manage ? <a className="btn small secondary import-link" href="#import">Import from Excel</a> : null}</div>
+        <form className="toolbar filters" method="get">
           <input type="hidden" name="tab" value={cur.key} />
           <input className="search" name="q" defaultValue={q} placeholder="Search vendor, what it covers or contact" />
           <select name="cat" defaultValue={cat} aria-label="Category"><option value="">All in this tab</option>{(choices.length ? [...new Set([...choices, ...cats])] : cats).map((c) => <option key={c}>{c}</option>)}</select>
           <select name="sort" defaultValue={sort} aria-label="Sort by">{Object.entries(SORTS).map(([k, v]) => <option key={k} value={k}>{v[0]}</option>)}</select>
-          <label className="check" style={{ margin: 0 }}><input type="checkbox" name="show" value="live" defaultChecked={live} /> Hide expired</label>
+          <label className="tog"><input type="checkbox" name="show" value="live" defaultChecked={live} /><i /> Hide expired</label>
           <button className="secondary small" style={{ marginTop: 0 }}>Apply</button>
           {cat || q || live || sort !== 'category' ? <Link className="muted small" href={`/admin/budget?tab=${cur.key}`}>Clear</Link> : null}
         </form>
@@ -120,19 +121,9 @@ export default async function BudgetHome({ searchParams }) {
       </div>
 
       {manage ? (
-        <details className="card">
-          <summary style={{ cursor: 'pointer', fontWeight: 700 }}>Import {cur.label.toLowerCase()} quotes from Excel or CSV</summary>
-          <p className="muted small" style={{ marginTop: 10 }}>
-            Upload a sheet with one quote per row. The first row must hold the column names (Vendor, Category, What it covers, Amount, Per, Valid until, Contact name, Contact phone, Notes). Only Vendor is required.
-            {' '}Rows without a category go into {cur.key === 'other' ? 'Other' : `"${cur.cats[0]}"`}. A quote that is already here is not added twice.
-            {' '}<a href={`/admin/budget/template?tab=${cur.key}&format=xlsx`}>Download the sample Excel sheet</a> or <a href={`/admin/budget/template?tab=${cur.key}&format=csv`}>the sample CSV</a>.
-          </p>
-          <form action={importQuotes} encType="multipart/form-data">
-            <input type="hidden" name="tab" value={cur.key} />
-            <div className="form-grid"><div><label htmlFor="qimp">File (.xlsx or .csv, up to 1000 rows)</label><input id="qimp" name="file" type="file" accept=".xlsx,.csv" required /></div></div>
-            <button>Import quotes</button>
-          </form>
-        </details>
+        <SheetImport id="import" action={importQuotes} fields={{ tab: cur.key }} sampleBase={`/admin/budget/template?tab=${cur.key}`}
+          title={`Import ${cur.label.toLowerCase()} quotes from Excel`}
+          help={`One quote per row: Vendor, Category, What it covers, Amount, Per, Valid until, Contact name, Contact phone, Notes. Only Vendor is required. Rows without a category go into ${cur.key === 'other' ? 'Other' : `"${cur.cats[0]}"`}; a quote that is already here is not added twice.`} />
       ) : null}
 
       {manage ? (
