@@ -1,7 +1,7 @@
 import EventFrame, { Hid, loadAdminEvent } from '@/components/EventFrame.js';
 import Act from '@/components/Act.js';
 import * as A from '@/app/actions/admin.js';
-import { importGuests } from '@/app/actions/imports.js';
+import { importGuests, importHosts } from '@/app/actions/imports.js';
 import ImportCard from '@/components/ImportCard.js';
 import { can } from '@/lib/permissions.js';
 import { db } from '@/lib/db.js';
@@ -34,7 +34,7 @@ export default async function PeopleTab({ params, searchParams, side = 'guest' }
   const STATUS = [['invited', 'Invited'], ['confirmed', 'Confirmed'], ['attended', 'Attended'], ['not_attended', 'Not attended']];
   return (
     <EventFrame event={e} tab={tab} sp={sp}>
-      {manage && !isHost ? <ImportCard event={e} kind="guests" action={importGuests} importId={sp.import} /> : null}
+      {manage ? <ImportCard event={e} kind="guests" action={isHost ? importHosts : importGuests} importId={sp.import} as={isHost ? 'hosts' : 'guests'} /> : null}
       <div className="statrow">{stats.map(([l, n]) => <div key={l} className="mini"><b>{n}</b><span>{l}</span></div>)}</div>
       <div className="card tight">
         <div className="toolbar"><b>{isHost ? 'Host list' : 'Guest list'}</b><span className="muted small">{isHost ? `${guests.length} ${guests.length === 1 ? 'host' : 'hosts'} from your side. Anyone can be switched between Host and Guest in the Type column.` : `${guests.length} invited guests. Registered attendees are added to the attendee guest list automatically.`}</span></div>

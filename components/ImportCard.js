@@ -2,11 +2,12 @@ import { db } from '@/lib/db.js';
 import { isUuid } from '@/lib/format.js';
 
 // "Import from Excel or CSV" box, plus the result of the last import (when ?import=<id> is in the address).
-export default async function ImportCard({ event, kind, action, importId }) {
+export default async function ImportCard({ event, kind, action, importId, as }) {
   const run = isUuid(importId)
     ? await db.one('select * from import_runs where id = $1 and event_id = $2 and kind = $3', [importId, event.id, kind])
     : null;
-  const base = `/admin/events/${event.slug}/template?kind=${kind}`;
+  const hosts = as === 'hosts';
+  const base = `/admin/events/${event.slug}/template?kind=${hosts ? 'hosts' : kind}`;
   const reg = kind === 'registrations';
   const s = run?.summary;
   return (
@@ -32,9 +33,9 @@ export default async function ImportCard({ event, kind, action, importId }) {
       ) : null}
 
       <details className="card" open={!run}>
-        <summary style={{ cursor: 'pointer', fontWeight: 700 }}>Import {reg ? 'registrations' : 'guests'} from Excel or CSV</summary>
+        <summary style={{ cursor: 'pointer', fontWeight: 700 }}>Import {reg ? 'registrations' : hosts ? 'hosts' : 'guests'} from Excel or CSV</summary>
         <p className="muted small" style={{ marginTop: 10 }}>
-          {reg ? 'Export the registration form from your website as an Excel or CSV sheet and upload it here.' : 'Upload your guest list as an Excel or CSV sheet.'} The first row must hold the column names. Not sure of the layout?
+          {reg ? 'Export the registration form from your website as an Excel or CSV sheet and upload it here.' : hosts ? 'Upload your host list (the people from your side) as an Excel or CSV sheet. Everyone in it is added as a host.' : 'Upload your guest list as an Excel or CSV sheet.'} The first row must hold the column names. Not sure of the layout?
           {' '}<a href={`${base}&format=xlsx`}>Download the sample Excel sheet</a> or <a href={`${base}&format=csv`}>the sample CSV</a>.
         </p>
         <form action={action} encType="multipart/form-data">

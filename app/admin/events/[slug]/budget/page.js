@@ -9,6 +9,7 @@ import { can } from '@/lib/permissions.js';
 import { inr, rupees } from '@/lib/money.js';
 import { PAYMENT_MODES, budgetSummary, categoryPivot, paidBySummary } from '@/lib/budget.js';
 
+import { QUOTE_TABS, OTHER_TAB, tabOfCategory } from '@/lib/quotegroups.js';
 export const dynamic = 'force-dynamic';
 
 const day = (d) => (d ? new Date(d).toISOString().slice(0, 10) : '');
@@ -102,7 +103,10 @@ export default async function BudgetTab({ params, searchParams }) {
             <div className="form-grid">
               <div style={{ gridColumn: 'span 2' }}><label htmlFor="pq">Quote</label>
                 <select id="pq" name="quote_id" required defaultValue=""><option value="" disabled>Choose a quote</option>
-                  {quotes.map((v) => <option key={v.id} value={v.id}>{[v.category, v.vendor, v.description].filter(Boolean).join(' · ')} · ₹{inr(v.amount)}{v.unit ? ` ${v.unit}` : ''}</option>)}
+                  {[...QUOTE_TABS, OTHER_TAB].map((t) => {
+                    const mine = quotes.filter((v) => tabOfCategory(v.category) === t.key);
+                    return mine.length ? <optgroup key={t.key} label={t.label}>{mine.map((v) => <option key={v.id} value={v.id}>{[v.category, v.vendor, v.description].filter(Boolean).join(' · ')} · ₹{inr(v.amount)}{v.unit ? ` ${v.unit}` : ''}</option>)}</optgroup> : null;
+                  })}
                 </select></div>
               <div><label htmlFor="pw">Needed</label><select id="pw" name="when" defaultValue="now"><option value="now">Now (immediate)</option><option value="later">Later</option></select></div>
             </div>

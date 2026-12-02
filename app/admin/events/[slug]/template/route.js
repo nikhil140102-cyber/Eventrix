@@ -6,15 +6,15 @@ import { buildTemplateCsv, buildTemplateXlsx } from '@/lib/spreadsheet.js';
 
 export const dynamic = 'force-dynamic';
 
-// Sample sheet to fill in: /admin/events/<slug>/template?kind=registrations|guests&format=xlsx|csv
+// Sample sheet to fill in: /admin/events/<slug>/template?kind=registrations|guests|hosts&format=xlsx|csv
 export async function GET(req, { params }) {
   const { slug } = await params;
   const user = await getCurrentUser();
   if (!user || user.must_change_password) return NextResponse.json({ error: 'Unauthorised' }, { status: 401 });
   const event = await db.one('select id, slug from events where slug = $1', [slug]);
   const sp = new URL(req.url).searchParams;
-  const kind = sp.get('kind') === 'guests' ? 'guests' : 'registrations';
-  const need = kind === 'guests' ? 'guest.manage' : 'registration.manage';
+  const kind = ['guests', 'hosts'].includes(sp.get('kind')) ? sp.get('kind') : 'registrations';
+  const need = kind === 'registrations' ? 'registration.manage' : 'guest.manage';
   if (!event || !(await can(user.id, need, event.id))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   if (sp.get('format') === 'csv') {
     return new NextResponse(buildTemplateCsv(kind), {

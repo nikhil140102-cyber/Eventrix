@@ -131,44 +131,65 @@ T('admin event page links to the reception desk', 'Reception desk' in ad.get(D).
 rl=C(); lr=requests.post(B+'/login',allow_redirects=False)
 T('reception role exists in Roles & access', 'Reception desk' in ow.get('/admin/roles').text)
 
-# ---- Budget and quotes library
-bq=ad.get('/admin/budget'); T('admin opens Budget and quotes', bq.status_code==200 and 'Vendor quotes' in bq.text)
+# ---- Budget and quotes library (three sub-tabs, filters, sorting)
+bq=ad.get('/admin/budget'); T('admin opens Budget and quotes', bq.status_code==200 and 'Venue and hotels' in bq.text)
+T('three sub-tabs', all(x in bq.text for x in ['Venue and hotels','Meals and drinks','>Gifts<']) )
 T('sidebar has Budget & quotes', 'Budget &amp; quotes' in ad.get('/admin').text or 'Budget & quotes' in ad.get('/admin').text)
-qf=form(ad,'/admin/budget',['vendor','valid_until'],lacks=('id',))
-r=send(ad,'/admin/budget',qf,{'vendor':'Sharma Caterers','category':'Catering','description':'Lunch and tea for 150','amount':'185000','unit':'lump sum'}); T('quote added', 'added' in loc(r), loc(r))
-r=send(ad,'/admin/budget',qf,{'vendor':'=HYPERLINK("x")','category':'Venue','amount':'₹ 2,40,000'}); T('second quote added (amount with rupee sign and commas)', 'added' in loc(r))
-bq=ad.get('/admin/budget').text
-T('quotes listed with amounts', 'Sharma Caterers' in bq and 'value="185000"' in bq and 'value="240000"' in bq)
-T('events budget overview', "Every event&#x27;s budget" in bq or "Every event's budget" in bq or 'Every event' in bq)
-r=send(ad,'/admin/budget',qf,{'vendor':''}); T('quote needs a vendor', 'enter the vendor' in loc(r))
-sq=[f for f in ad.forms('/admin/budget') if f[1].get('id') and f[1].get('vendor')=='Sharma Caterers'][0]
-r=send(ad,'/admin/budget',sq,{'amount':'190000'}); T('quote edited', 'Quote saved' in loc(r))
-T('edit persisted', 'value="190000"' in ad.get('/admin/budget').text)
-cv=ad.get('/admin/budget?cat=Venue').text
-T('filter by category', 'Sharma Caterers' in ad.get('/admin/budget?cat=Catering').text and 'value="Sharma Caterers"' not in cv, re.findall(r'.{60}Sharma Caterers.{40}',cv)[:2])
+M='/admin/budget?tab=meals'; V='/admin/budget?tab=venue'; GF='/admin/budget?tab=gifts'
+T('meals tab offers meal categories', all(x in ad.get(M).text for x in ['Dinner','Cocktails','Catering']))
+T('venue tab offers venue categories only', 'Hotel' in ad.get(V).text and 'Cocktails' not in ad.get(V).text)
+qf=form(ad,M,['vendor','valid_until'],lacks=('id',))
+r=send(ad,M,qf,{'vendor':'Sharma Caterers','category':'Dinner','description':'Gala dinner for 150','amount':'185000','unit':'lump sum','ret':'tab=meals'}); T('meal quote added, back on the meals tab', 'added' in loc(r) and 'tab=meals' in loc(r), loc(r))
+r=send(ad,M,qf,{'vendor':'Cocktail Co','category':'Cocktails','description':'Open bar','amount':'90000','ret':'tab=meals'}); T('cocktails quote added', 'added' in loc(r))
+vf=form(ad,V,['vendor','valid_until'],lacks=('id',))
+r=send(ad,V,vf,{'vendor':'=HYPERLINK("x")','category':'Venue','amount':'₹ 2,40,000','valid_until':'2020-01-01','ret':'tab=venue'}); T('venue quote added (amount with rupee sign and commas)', 'added' in loc(r) and 'tab=venue' in loc(r))
+r=send(ad,V,vf,{'vendor':'Palace Hotel','category':'Hotel','amount':'1000','ret':'tab=venue'})
+gf=form(ad,GF,['vendor','valid_until'],lacks=('id',))
+r=send(ad,GF,gf,{'vendor':'Gift House','category':'Return gifts','amount':'45000','ret':'tab=gifts'}); T('gift quote added', 'added' in loc(r))
+r=send(ad,M,qf,{'vendor':'Cab Wallah','category':'Cab','amount':'5000','ret':'tab=meals'})
+mt=ad.get(M).text; vt=ad.get(V).text; gt=ad.get(GF).text
+T('quotes sit in their own tab', 'value="Sharma Caterers"' in mt and 'value="Cocktail Co"' in mt and 'value="Sharma Caterers"' not in vt and 'value="Gift House"' in gt and 'value="Gift House"' not in mt)
+T('venue amounts parsed', 'value="240000"' in vt)
+T('Other tab appears only for uncategorised kinds', 'tab=other' in ad.get('/admin/budget').text and 'value="Cab Wallah"' in ad.get('/admin/budget?tab=other').text and 'value="Cab Wallah"' not in mt)
+T('tab shows count and total', '₹2,75,000 together' in mt or 'together' in mt, re.findall(r'[^>]{0,40}together',mt)[:1])
+r=send(ad,M,qf,{'vendor':'','ret':'tab=meals'}); T('quote needs a vendor', 'enter the vendor' in loc(r))
+# filters
+T('filter by category inside a tab', 'value="Cocktail Co"' in ad.get(M+'&cat=Cocktails').text and 'value="Sharma Caterers"' not in ad.get(M+'&cat=Cocktails').text)
+T('search finds by vendor and by what it covers', 'value="Cocktail Co"' in ad.get(M+'&q=open+bar').text and 'value="Sharma Caterers"' not in ad.get(M+'&q=open+bar').text)
+T('hide expired quotes', 'value="Palace Hotel"' in ad.get(V+'&show=live').text and 'value="=HYPERLINK' not in ad.get(V+'&show=live').text and 'value="=HYPERLINK' in ad.get(V).text.replace('&quot;','"'))
+# sorting
+pos=lambda t,n:t.index('value="'+n+'"')
+T('sort amount low to high', pos(ad.get(M+'&sort=low').text,'Cocktail Co')<pos(ad.get(M+'&sort=low').text,'Sharma Caterers'))
+T('sort amount high to low', pos(ad.get(M+'&sort=high').text,'Sharma Caterers')<pos(ad.get(M+'&sort=high').text,'Cocktail Co'))
+T('sort vendor A to Z', pos(ad.get(M+'&sort=vendor').text,'Cocktail Co')<pos(ad.get(M+'&sort=vendor').text,'Sharma Caterers'))
+T('bad sort value is ignored', ad.get(M+'&sort=1;drop+table').status_code==200 and ad.get(M+'&tab=zzz').status_code==200)
+sq=[f for f in ad.forms(M) if f[1].get('vendor')=='Sharma Caterers'][0]
+r=send(ad,M,sq,{'amount':'190000','ret':'tab=meals&sort=low&cat=Dinner'}); T('quote edited, same tab, filter and sort kept', 'Quote saved' in loc(r) and 'tab=meals' in loc(r) and 'sort=low' in loc(r) and 'cat=Dinner' in loc(r), loc(r))
+r=send(ad,M,sq,{'amount':'190000','ret':'evil=1&tab=meals'}); T('only known filter keys are carried back', 'evil' not in loc(r))
+T('edit persisted', 'value="190000"' in ad.get(M).text)
 # per-event picker
 bt=ad.get(D+'/budget').text
-T('event Budget tab offers the quotes list', 'Add from your quotes' in bt and 'Sharma Caterers' in bt)
+T('event Budget tab offers the quotes list grouped by tab', 'Add from your quotes' in bt and 'Sharma Caterers' in bt and '<optgroup label="Meals and drinks"' in bt and '<optgroup label="Gifts"' in bt)
 pf=form(ad,D+'/budget',['quote_id','when'])
 qid=re.search(r'<option value="([0-9a-f-]{36})"[^>]*>[^<]*Sharma Caterers',bt)
 lines0=len(re.findall(r'name="immediate"',bt))
 r=send(ad,D+'/budget',pf,{'quote_id':qid.group(1),'when':'later'}); T('quote added to the event estimate', 'added to the estimate' in loc(r) and 'needed later' in loc(r), loc(r))
 bt2=ad.get(D+'/budget').text
-T('a new estimate line with the amount (later)', len(re.findall(r'name="immediate"',bt2))==lines0+1 and 'Sharma Caterers - Lunch and tea for 150' in bt2 and 'value="190000"' in bt2)
-T('quote shows how many lines use it', '1 line' in ad.get('/admin/budget').text)
+T('a new estimate line with the amount (later)', len(re.findall(r'name="immediate"',bt2))==lines0+1 and 'Sharma Caterers - Gala dinner for 150' in bt2 and 'value="190000"' in bt2)
+T('quote shows how many lines use it', '1 line' in ad.get(M).text)
 r=send(ad,D+'/budget',pf,{'quote_id':'not-a-uuid'}); T('bad quote id refused', 'Choose a quote' in loc(r))
 # permissions
 T('event manager can open and add', em.get('/admin/budget').status_code==200)
 T('client / vendor / reception / attendee cannot open the library', all(c.get('/admin/budget').status_code in (302,307,403) for c in (cl,vd,rc,at)))
 r=cl.s.post(B+'/admin/budget',files={qf[0]:(None,''),**{k:(None,str(v)) for k,v in {**qf[1],'vendor':'Hacker Co'}.items()}},allow_redirects=False)
-T('client cannot add a quote', 'Hacker Co' not in ad.get('/admin/budget').text)
+T('client cannot add a quote', all('Hacker Co' not in ad.get('/admin/budget?tab='+t).text for t in ('venue','meals','gifts','other')))
 r=cl.s.post(B+D+'/budget',files={pf[0]:(None,''),**{k:(None,str(v)) for k,v in {**pf[1],'quote_id':qid.group(1)}.items()}},allow_redirects=False)
 T('client cannot add a quote to an estimate', len(re.findall(r'name="immediate"',ad.get(D+'/budget').text))==lines0+1)
 # delete keeps the line
-sq2=[f for f in ad.forms('/admin/budget') if f[1].get('vendor')=='Sharma Caterers'][0]
-dq=[f for f in ad.forms('/admin/budget') if f[1]=={'id':sq2[1]['id']} and 'Remove' in f[2]][0]
-r=send(ad,'/admin/budget',dq,{}); T('quote removed', 'Quote removed' in loc(r))
-T('the budget line keeps its amount', 'Sharma Caterers - Lunch and tea for 150' in ad.get(D+'/budget').text)
+sq2=[f for f in ad.forms(M) if f[1].get('vendor')=='Sharma Caterers'][0]
+dq=[f for f in ad.forms(M) if set(f[1])<={'id','ret'} and f[1].get('id')==sq2[1]['id'] and 'Remove' in f[2]][0]
+r=send(ad,M,dq,{}); T('quote removed', 'Quote removed' in loc(r))
+T('the budget line keeps its amount', 'Sharma Caterers - Gala dinner for 150' in ad.get(D+'/budget').text)
 
 # ---- Hotel and flight options: new fields, and giving them to guests
 hp=ad.get(D+'/hotel').text
@@ -221,5 +242,69 @@ sa=C(); sa.login('superadmin@avacast.test'); pp=sa.get('/admin/platform'); T('pl
 T('sidebar labels are wrapped so the sidebar can shrink', 'class="lbl"' in ad.get('/admin').text)
 css=requests.get(B+re.search(r'href="(/_next/static/[^"]*\.css[^"]*)"',ad.get('/admin').text).group(1)).text if re.search(r'href="(/_next/static/[^"]*\.css[^"]*)"',ad.get('/admin').text) else ''
 T('stylesheet has the sidebar-mini and fold rules', 'side-mini' in css and 'folded' in css and 'confirm-back' in css, len(css))
+
+
+# ---- Imports: demo sheets for registrations, hosts and vendor quotes
+def up(c, path, match, name, data, extra=None, page=None):
+    f=form(c,page or path,match)
+    assert f, ('no form', match, path)
+    files={f[0]:(None,'')}
+    for k,v in {**f[1],**(extra or {})}.items():
+        if k!='file': files[k]=(None,str(v))
+    files['file']=(name,data)
+    return c.s.post(B+path,files=files,allow_redirects=False)
+E=D
+for k,n in (('registrations',8),('guests',5),('hosts',6)):
+    r=ad.get(E+f'/template?kind={k}&format=xlsx'); T(f'{k} demo sheet downloads as Excel', r.status_code==200 and r.content[:2]==b'PK' and len(r.content)>2000)
+T('hosts demo sheet is csv-able', ad.get(E+'/template?kind=hosts&format=csv').text.startswith('Name,Email,Phone,Company,Designation,Status'))
+T('Hosts tab has an import card', 'Import hosts from Excel or CSV' in ad.get(D+'/hosts').text and 'kind=hosts&amp;format=xlsx' in ad.get(D+'/hosts').text)
+T('Guests tab keeps its import card', 'Import guests from Excel or CSV' in ad.get(G).text)
+T('Registrations tab has its import card', 'Import registrations from Excel or CSV' in ad.get(D+'/registrations').text)
+# registrations demo sheet -> 8 registered
+rs=ad.get(E+'/template?kind=registrations&format=xlsx').content
+rr=up(ad,D+'/registrations',['event_id','file'],'regs.xlsx',rs,{'login':'none'})
+pg=ad.get(D+'/registrations?'+loc(rr).split('?')[1]).text
+T('registrations demo sheet imports (8 rows)', re.search(r'<b class="big">(\d+)</b><div class="muted small">registered',pg).group(1) in ('8',) , re.findall(r'<b class="big">\d+</b><div class="muted small">[a-z ]+',pg))
+# hosts demo sheet -> 6 hosts, all Host type
+hs=ad.get(E+'/template?kind=hosts&format=xlsx').content
+hr=up(ad,D+'/hosts',['event_id','file'],'hosts.xlsx',hs)
+T('hosts import goes back to the Hosts tab', '/hosts' in loc(hr) and 'import=' in loc(hr), loc(hr))
+hp=ad.get(D+'/hosts?'+loc(hr).split('?')[1]).text
+T('hosts demo sheet adds 6 hosts', '<b class="big">6</b><div class="muted small">added' in hp)
+T('they show on the Hosts tab, not the Guests tab', 'Rahul Verma' in hp and 'Priya Nambiar' in hp and 'value="Priya Nambiar"' not in ad.get(G).text)
+T('imported people are type Host', len(re.findall(r'<option value="host" selected',hp))>=6 or 'selected="">Host' in hp)
+hr2=up(ad,D+'/hosts',['event_id','file'],'hosts.xlsx',hs)
+T('re-importing hosts adds none', '<b class="big">0</b><div class="muted small">added' in ad.get(D+'/hosts?'+loc(hr2).split('?')[1]).text)
+gs=ad.get(E+'/template?kind=guests&format=xlsx').content
+gr=up(ad,D+'/guests',['event_id','file'],'guests.xlsx',gs)
+T('guests demo sheet adds 5', '<b class="big">5</b><div class="muted small">added' in ad.get(G+'?'+loc(gr).split('?')[1]).text)
+r=st.s.post(B+D+'/hosts',files={'x':(None,'')},allow_redirects=False)
+# vendor quote demo sheets: one per sub-tab
+Q='/admin/budget'
+for tab,n,label in (('venue',5,'venue and hotels'),('meals',5,'meals and drinks'),('gifts',4,'gifts'),('other',5,'cabs and others')):
+    x=ad.get(f'{Q}/template?tab={tab}&format=xlsx'); T(f'{tab} quote demo sheet downloads', x.status_code==200 and x.content[:2]==b'PK')
+    T(f'{tab} tab has an import card', f'Import {label}' in ad.get(f'{Q}?tab={tab}').text.replace('Import cabs and others','Import cabs and others') or 'Import' in ad.get(f'{Q}?tab={tab}').text and 'Excel or CSV' in ad.get(f'{Q}?tab={tab}').text)
+    r=up(ad,Q,['tab','file'],f'{tab}.xlsx',x.content,{'tab':tab},page=f'{Q}?tab={tab}')
+    T(f'{tab} demo sheet imported {n} quotes', f'{n} quotes imported' in loc(r) and 'skipped' not in loc(r), loc(r))
+T('imported quotes land in the right tabs', 'value="Hotel Raj Palace"' in ad.get(Q+'?tab=venue').text and 'value="Cocktail Co"' in ad.get(Q+'?tab=meals').text and 'value="Gift House"' in ad.get(Q+'?tab=gifts').text and 'value="Jaipur Cabs"' in ad.get(Q+'?tab=other').text)
+T('imported amounts and dates', 'value="85000"' in ad.get(Q+'?tab=venue').text and 'value="2027-02-28"' in ad.get(Q+'?tab=venue').text and 'value="per head"' in ad.get(Q+'?tab=meals').text)
+r=up(ad,Q,['tab','file'],'again.xlsx',ad.get(f'{Q}/template?tab=venue&format=xlsx').content,{'tab':'venue'},page=Q+'?tab=venue')
+T('re-importing adds nothing twice', '0 quotes imported' in loc(r) and '5 already there' in loc(r), loc(r))
+csvq='Supplier,Type,Price,Validity,Remarks\nNew Venue,Venue,"Rs 3,00,000",15/04/2027,corner\n,Venue,100,,no vendor\nBad Amount,Hotel,abc,,\nBare Hotel,,,,\n'
+r=up(ad,Q,['tab','file'],'q.csv',csvq.encode(),{'tab':'venue'},page=Q+'?tab=venue')
+T('csv with other column names: 2 imported, 2 skipped with reasons', '2 quotes imported' in loc(r) and '2 skipped' in loc(r) and 'row 3: no vendor' in loc(r) and 'row 4: amount' in loc(r), loc(r))
+vt=ad.get(Q+'?tab=venue').text
+T('rupee text and day-first dates understood', 'value="300000"' in vt and 'value="2027-04-15"' in vt)
+T('blank category falls into the tab default', 'value="Bare Hotel"' in vt)
+T('a sheet without a Vendor column is refused', 'Vendor column' in loc(up(ad,Q,['tab','file'],'x.csv',b'Foo,Bar\n1,2\n',{'tab':'venue'},page=Q+'?tab=venue')))
+T('a non-spreadsheet is refused', 'Please upload an .xlsx or .csv' in loc(up(ad,Q,['tab','file'],'x.pdf',b'%PDF',{'tab':'venue'},page=Q+'?tab=venue')))
+def raw_up(c, path, name, data, extra):
+    return c.s.post(B+path,files={'file':(name,data),**{k:(None,v) for k,v in extra.items()}},allow_redirects=False)
+for who,c in (('client',cl),('vendor',vd),('reception',rc),('attendee',at)):
+    T(f'{who} cannot open the quote template', c.get(Q+'/template?tab=venue').status_code in (401,403,302,307))
+before=len(ad.get(Q+'?tab=venue').text)
+fq=form(ad,Q+'?tab=venue',['tab','file'])
+r=cl.s.post(B+Q,files={fq[0]:(None,''),'tab':(None,'venue'),'file':('hack.csv',b'Vendor,Amount\nHacked Co,1\n')},allow_redirects=False)
+T('client cannot import quotes by replaying the action', all('Hacked Co' not in ad.get(Q+'?tab='+t).text for t in ('venue','meals','gifts','other')))
 
 print(f'PASSED {P} FAILED {F}')

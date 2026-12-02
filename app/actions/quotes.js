@@ -10,7 +10,13 @@ import { audit } from '@/lib/audit.js';
 
 // The vendor quotes library (Budget and quotes in the sidebar). Every export is callable from the browser, so each one checks its own permission.
 
-const back = (p = {}) => url('/admin/budget', p);
+// Return to the same sub-tab, filters and sort the person was on. Only these keys are carried, whatever the form sends.
+const KEEP = ['tab', 'cat', 'q', 'sort', 'show'];
+function backTo(formData, p = {}) {
+  const keep = {};
+  try { for (const [k, v] of new URLSearchParams(String(formData.get('ret') || ''))) if (KEEP.includes(k) && v) keep[k] = String(v).slice(0, 80); } catch { /* ignore */ }
+  return url('/admin/budget', { ...keep, ...p });
+}
 function fields(formData) {
   return [
     str(formData, 'vendor').slice(0, 120), str(formData, 'category').slice(0, 60), str(formData, 'description').slice(0, 200),
@@ -22,25 +28,25 @@ function fields(formData) {
 export async function addQuote(formData) {
   const user = await guard('budget.manage');
   const v = fields(formData);
-  if (!v[0]) redirect(back({ error: 'Please enter the vendor name.' }));
+  if (!v[0]) redirect(backTo(formData, { error: 'Please enter the vendor name.' }));
   const q = await db.one(
     `insert into vendor_quotes (vendor, category, description, amount, unit, valid_until, contact_name, contact_phone, notes, created_by) values ($1,$2,$3,$4,$5,$6::date,$7,$8,$9,$10) returning id`,
     [...v, user.id]
   );
   await audit(db, user.id, 'quote.added', 'vendor_quote', q.id, { vendor: v[0] });
-  redirect(back({ notice: `Quote from ${v[0]} added.` }));
+  redirect(backTo(formData, { notice: `Quote from ${v[0]} added.` }));
 }
 
 export async function updateQuote(formData) {
   await guard('budget.manage');
   const id = str(formData, 'id');
   const v = fields(formData);
-  if (!isUuid(id) || !v[0]) redirect(back({ error: 'A quote needs a vendor name.' }));
+  if (!isUuid(id) || !v[0]) redirect(backTo(formData, { error: 'A quote needs a vendor name.' }));
   await db.query(
     `update vendor_quotes set vendor=$2, category=$3, description=$4, amount=$5, unit=$6, valid_until=$7::date, contact_name=$8, contact_phone=$9, notes=$10, updated_at=now() where id=$1`,
     [id, ...v]
   );
-  redirect(back({ notice: 'Quote saved.' }));
+  redirect(backTo(formData, { notice: 'Quote saved.' }));
 }
 
 export async function deleteQuote(formData) {
@@ -50,7 +56,7 @@ export async function deleteQuote(formData) {
     await db.query('delete from vendor_quotes where id = $1', [id]);
     await audit(db, user.id, 'quote.deleted', 'vendor_quote', id, {});
   }
-  redirect(back({ notice: 'Quote removed. Budget lines made from it keep their amounts.' }));
+  redirect(backTo(formData, { notice: 'Quote removed. Budget lines made from it keep their amounts.' }));
 }
 
 // From an event's Budget tab: copy a library quote into that event's estimate as a budget line.
