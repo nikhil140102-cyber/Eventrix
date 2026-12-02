@@ -56,17 +56,14 @@ m=re.search(r'Manual Mona.*?</tr>',g,re.S); T('invited guest moved to confirmed'
 ef=[x for x in ad.forms(E+'/registrations') if x[1].get('full_name')=='Manual Mona' and 'id' in x[1]][0]
 send(ad,E+'/registrations',ef,{'status':'cancelled'})
 T('hand-added guest survives a cancelled registration', 'Manual Mona' in ad.get(E+'/guests').text)
-# import registrations -> database and guests
-csv='Name,Email,Phone,Company,Status\nImp Reg One,impreg1@example.test,+91 1,Zed Ltd,Confirmed\nImp Reg Two,impreg2@example.test,+91 2,Yak Ltd,Pending\n'
-imp=[x for x in ad.forms(E+'/registrations') if 'file' in x[1]]
-T('registration import form', bool(imp))
-if imp:
-    files={imp[0][0]:(None,''),'event_id':(None,imp[0][1]['event_id']),'file':('r.csv',csv.encode(),'text/csv')}
-    r=ad.s.post(B+E+'/registrations',files=files,allow_redirects=False); T('import accepted', 'import=' in loc(r), loc(r))
-    g=ad.get(E+'/guests').text
-    T('imported confirmed -> Guests; imported pending -> not', 'Imp Reg One' in g and 'Imp Reg Two' not in g)
-    db=ad.get('/admin/database?q=impreg').text
-    T('both imported people are in the Database tab', 'impreg1@example.test' in db and 'impreg2@example.test' in db, db[:200])
-    db2=ad.get('/admin/database?q=impreg1').text
-    T('no double count for registered+guest row', len(re.findall('impreg1@example.test',db2))>=1)
+# registrations added by hand -> database and guests
+rform=[x for x in ad.forms(E+'/registrations') if {'full_name','email'}<=set(x[1]) and 'id' not in x[1]][0]
+for nm,em,st in [('Imp Reg One','impreg1@example.test','confirmed'),('Imp Reg Two','impreg2@example.test','pending')]:
+    send(ad,E+'/registrations',rform,{'full_name':nm,'email':em,'phone':'+91 1','company':'Zed Ltd','status':st})
+g=ad.get(E+'/guests').text
+T('added confirmed -> Guests; added pending -> not', 'Imp Reg One' in g and 'Imp Reg Two' not in g)
+db=ad.get('/admin/database?q=impreg').text
+T('both added people are in the Database tab', 'impreg1@example.test' in db and 'impreg2@example.test' in db, db[:200])
+db2=ad.get('/admin/database?q=impreg1').text
+T('no double count for registered+guest row', len(re.findall('impreg1@example.test',db2))>=1)
 print(f'PASSED {P} FAILED {F}')

@@ -4,8 +4,6 @@ import EventFrame, { Hid, loadAdminEvent } from '@/components/EventFrame.js';
 import { Badge } from '@/components/ui.js';
 import * as A from '@/app/actions/admin.js';
 import { approveAllPending, decideRegistration } from '@/app/actions/approvals.js';
-import { importRegistrations } from '@/app/actions/imports.js';
-import ImportCard from '@/components/ImportCard.js';
 import { toggleCheckIn } from '@/app/actions/staff.js';
 import { can } from '@/lib/permissions.js';
 import { db } from '@/lib/db.js';
@@ -40,7 +38,6 @@ export default async function RegistrationsTab({ params, searchParams }) {
 
   return (
     <EventFrame event={e} tab="registrations" sp={sp}>
-      {manage ? <ImportCard event={e} kind="registrations" action={importRegistrations} importId={sp.import} /> : null}
       {approve && pendingCount > 0 ? (
         <div className="card flat row between">
           <div><b>{pendingCount} {pendingCount === 1 ? 'registration is' : 'registrations are'} waiting for approval.</b><div className="muted small">Accepting sends the access email with a calendar invite. Rejecting tells them politely.</div></div>

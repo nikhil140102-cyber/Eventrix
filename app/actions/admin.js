@@ -80,6 +80,45 @@ export async function createEvent(formData) {
   redirect(url(`/admin/events/${slug}/plan`, { notice: template ? 'Event created as a draft from your template. Change any stage or task to fit.' : 'Event created as a draft with a standard plan. Rename, add or remove stages and tasks to fit.' }));
 }
 
+// Duplicate an event: its details, its setup (features) and its plan and checklist are copied into a new draft.
+// Everything else (guests, registrations, hosts, contacts, polls, feedback, itinerary, hotel, budget, documents, emails) starts empty.
+// Tasks start again as pending, so the copy begins with a clean checklist.
+export async function duplicateEvent(formData) {
+  const src = await eventById(str(formData, 'event_id'));
+  const user = await guard('event.edit', src.id);
+  if (!(await can(user.id, 'event.create'))) redirect('/forbidden');
+  const title = str(formData, 'title').slice(0, 200);
+  if (!title) redirect(back(src, formData, { error: 'Please give the new event a title.' }));
+  const org = await getOrg();
+  const slug = await uniqueSlug(db, org.id, title, slugify);
+  const id = await db.tx(async (t) => {
+    const row = await t.one(
+      `insert into events (org_id, slug, title, description, venue, timezone, format, online_url, starts_at, ends_at, status, guest_list_visibility, capacity, kind, kind_other, approval_required, google_review_url, agenda)
+       select org_id, $2, $3, description, venue, timezone, format, online_url, starts_at, ends_at, 'draft', guest_list_visibility, capacity, kind, kind_other, approval_required, google_review_url, agenda
+       from events where id = $1 returning id`,
+      [src.id, slug, title]
+    );
+    await t.query('insert into event_features (event_id, feature_key, enabled) select $2, feature_key, enabled from event_features where event_id = $1', [src.id, row.id]);
+    const stages = await t.rows('select id, name, description, due_on, position, priority, source from event_stages where event_id = $1 order by position, created_at', [src.id]);
+    let tasks = 0;
+    for (const st of stages) {
+      const ns = await t.one(
+        'insert into event_stages (event_id, name, description, due_on, position, priority, source) values ($1,$2,$3,$4,$5,$6,$7) returning id',
+        [row.id, st.name, st.description, st.due_on, st.position, st.priority, st.source]
+      );
+      await t.query(
+        `insert into event_tasks (stage_id, event_id, title, assignee_id, due_on, position, depends_on, grp, owner, module, status, done)
+         select $3, $2, title, assignee_id, due_on, position, depends_on, grp, owner, module, 'pending', false from event_tasks where stage_id = $1 order by position, created_at`,
+        [st.id, row.id, ns.id]
+      );
+    }
+    tasks = (await t.one('select count(*)::int as n from event_tasks where event_id = $1', [row.id])).n;
+    await audit(t, user.id, 'event.duplicated', 'event', row.id, { from: src.slug, slug, stages: stages.length, tasks });
+    return row.id;
+  });
+  redirect(url(`/admin/events/${slug}`, { notice: 'Event duplicated as a draft. Its details, setup, plan and checklist were copied; everything else is empty. Check the dates and the title.' }));
+}
+
 export async function deleteTemplate(formData) {
   const user = await guard('event.create');
   const id = str(formData, 'id');

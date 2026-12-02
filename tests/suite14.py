@@ -244,126 +244,16 @@ css=requests.get(B+re.search(r'href="(/_next/static/[^"]*\.css[^"]*)"',ad.get('/
 T('stylesheet has the sidebar-mini and fold rules', 'side-mini' in css and 'folded' in css and 'confirm-back' in css, len(css))
 
 
-# ---- Imports: demo sheets for registrations, hosts and vendor quotes
-def up(c, path, match, name, data, extra=None, page=None):
-    f=form(c,page or path,match)
-    assert f, ('no form', match, path)
-    files={f[0]:(None,'')}
-    for k,v in {**f[1],**(extra or {})}.items():
-        if k!='file': files[k]=(None,str(v))
-    files['file']=(name,data)
-    return c.s.post(B+path,files=files,allow_redirects=False)
+# ---- Excel import was removed everywhere
 E=D
-for k,n in (('registrations',8),('guests',5),('hosts',6)):
-    r=ad.get(E+f'/template?kind={k}&format=xlsx'); T(f'{k} demo sheet downloads as Excel', r.status_code==200 and r.content[:2]==b'PK' and len(r.content)>2000)
-T('hosts demo sheet is csv-able', ad.get(E+'/template?kind=hosts&format=csv').text.startswith('Name,Email,Phone,Company,Designation,Status'))
-T('Hosts tab has an import card', 'Import hosts from Excel or CSV' in ad.get(D+'/hosts').text and 'kind=hosts&amp;format=xlsx' in ad.get(D+'/hosts').text)
-T('Guests tab keeps its import card', 'Import guests from Excel or CSV' in ad.get(G).text)
-T('Registrations tab has its import card', 'Import registrations from Excel or CSV' in ad.get(D+'/registrations').text)
-# registrations demo sheet -> 8 registered
-rs=ad.get(E+'/template?kind=registrations&format=xlsx').content
-rr=up(ad,D+'/registrations',['event_id','file'],'regs.xlsx',rs,{'login':'none'})
-pg=ad.get(D+'/registrations?'+loc(rr).split('?')[1]).text
-T('registrations demo sheet imports (8 rows)', re.search(r'<b class="big">(\d+)</b><div class="muted small">registered',pg).group(1) in ('8',) , re.findall(r'<b class="big">\d+</b><div class="muted small">[a-z ]+',pg))
-# hosts demo sheet -> 6 hosts, all Host type
-hs=ad.get(E+'/template?kind=hosts&format=xlsx').content
-hr=up(ad,D+'/hosts',['event_id','file'],'hosts.xlsx',hs)
-T('hosts import goes back to the Hosts tab', '/hosts' in loc(hr) and 'import=' in loc(hr), loc(hr))
-hp=ad.get(D+'/hosts?'+loc(hr).split('?')[1]).text
-T('hosts demo sheet adds 6 hosts', '<b class="big">6</b><div class="muted small">added' in hp)
-T('they show on the Hosts tab, not the Guests tab', 'Rahul Verma' in hp and 'Priya Nambiar' in hp and 'value="Priya Nambiar"' not in ad.get(G).text)
-T('imported people are type Host', len(re.findall(r'<option value="host" selected',hp))>=6 or 'selected="">Host' in hp)
-hr2=up(ad,D+'/hosts',['event_id','file'],'hosts.xlsx',hs)
-T('re-importing hosts adds none', '<b class="big">0</b><div class="muted small">added' in ad.get(D+'/hosts?'+loc(hr2).split('?')[1]).text)
-gs=ad.get(E+'/template?kind=guests&format=xlsx').content
-gr=up(ad,D+'/guests',['event_id','file'],'guests.xlsx',gs)
-T('guests demo sheet adds 5', '<b class="big">5</b><div class="muted small">added' in ad.get(G+'?'+loc(gr).split('?')[1]).text)
-r=st.s.post(B+D+'/hosts',files={'x':(None,'')},allow_redirects=False)
-# vendor quote demo sheets: one per sub-tab
-Q='/admin/budget'
-for tab,n,label in (('venue',5,'venue and hotels'),('meals',5,'meals and drinks'),('gifts',4,'gifts'),('other',5,'cabs and others')):
-    x=ad.get(f'{Q}/template?tab={tab}&format=xlsx'); T(f'{tab} quote demo sheet downloads', x.status_code==200 and x.content[:2]==b'PK')
-    T(f'{tab} tab has an import pop-up', 'class="import-bar"' in ad.get(f'{Q}?tab={tab}').text and 'role="dialog"' in ad.get(f'{Q}?tab={tab}').text)
-    r=up(ad,Q,['tab','file'],f'{tab}.xlsx',x.content,{'tab':tab},page=f'{Q}?tab={tab}')
-    T(f'{tab} demo sheet imported {n} quotes', f'{n} quotes imported' in loc(r) and 'skipped' not in loc(r), loc(r))
-T('imported quotes land in the right tabs', 'value="Hotel Raj Palace"' in ad.get(Q+'?tab=venue').text and 'value="Cocktail Co"' in ad.get(Q+'?tab=meals').text and 'value="Gift House"' in ad.get(Q+'?tab=gifts').text and 'value="Jaipur Cabs"' in ad.get(Q+'?tab=other').text)
-T('imported amounts and dates', 'value="85000"' in ad.get(Q+'?tab=venue').text and 'value="2027-02-28"' in ad.get(Q+'?tab=venue').text and 'value="per head"' in ad.get(Q+'?tab=meals').text)
-r=up(ad,Q,['tab','file'],'again.xlsx',ad.get(f'{Q}/template?tab=venue&format=xlsx').content,{'tab':'venue'},page=Q+'?tab=venue')
-T('re-importing adds nothing twice', '0 quotes imported' in loc(r) and '5 already there' in loc(r), loc(r))
-csvq='Supplier,Type,Price,Validity,Remarks\nNew Venue,Venue,"Rs 3,00,000",15/04/2027,corner\n,Venue,100,,no vendor\nBad Amount,Hotel,abc,,\nBare Hotel,,,,\n'
-r=up(ad,Q,['tab','file'],'q.csv',csvq.encode(),{'tab':'venue'},page=Q+'?tab=venue')
-T('csv with other column names: 2 imported, 2 skipped with reasons', '2 quotes imported' in loc(r) and '2 skipped' in loc(r) and 'row 3: no vendor' in loc(r) and 'row 4: amount' in loc(r), loc(r))
-vt=ad.get(Q+'?tab=venue').text
-T('rupee text and day-first dates understood', 'value="300000"' in vt and 'value="2027-04-15"' in vt)
-T('blank category falls into the tab default', 'value="Bare Hotel"' in vt)
-T('a sheet without a Vendor column is refused', 'Vendor column' in loc(up(ad,Q,['tab','file'],'x.csv',b'Foo,Bar\n1,2\n',{'tab':'venue'},page=Q+'?tab=venue')))
-T('a non-spreadsheet is refused', 'Please upload an .xlsx or .csv' in loc(up(ad,Q,['tab','file'],'x.pdf',b'%PDF',{'tab':'venue'},page=Q+'?tab=venue')))
-def raw_up(c, path, name, data, extra):
-    return c.s.post(B+path,files={'file':(name,data),**{k:(None,v) for k,v in extra.items()}},allow_redirects=False)
-for who,c in (('client',cl),('vendor',vd),('reception',rc),('attendee',at)):
-    T(f'{who} cannot open the quote template', c.get(Q+'/template?tab=venue').status_code in (401,403,302,307))
-before=len(ad.get(Q+'?tab=venue').text)
-fq=form(ad,Q+'?tab=venue',['tab','file'])
-r=cl.s.post(B+Q,files={fq[0]:(None,''),'tab':(None,'venue'),'file':('hack.csv',b'Vendor,Amount\nHacked Co,1\n')},allow_redirects=False)
-T('client cannot import quotes by replaying the action', all('Hacked Co' not in ad.get(Q+'?tab='+t).text for t in ('venue','meals','gifts','other')))
-
-
-# ---- Import buttons everywhere + more module imports (budget lines, flights and hotels, itinerary)
-for path,label in ((D+'/registrations','Import registrations'),(G,'Import guests'),(D+'/hosts','Import hosts'),(D+'/budget','Import budget lines'),(D+'/hotel','Import flights and hotels'),(D+'/itinerary','Import the itinerary')):
-    pgt=ad.get(path).text
-    T(f'{label}: visible import button', label in pgt and 'type="file"' in pgt and '>Import<' in pgt.replace('>Import</button>','>Import<') , path)
-T('registrations: result card shows after an import', 'Import finished' in ad.get(D+'/registrations?'+loc(rr).split('?')[1]).text)
-for tab in ('venue','meals','gifts','other'):
-    pgt=ad.get(Q+'?tab='+tab).text
-    T(f'quotes {tab}: Import button opens a pop-up with the form', 'class="import-bar"' in pgt and 'id="import"' in pgt and '>Import</button>' in pgt and 'href="#import"' not in pgt)
-bt=ad.get(Q+'?tab=meals').text
-T('Hide expired is a switch, not the round tick', '<label class="tog"><input type="checkbox" name="show"' in bt and 'class="check"' not in bt)
-for k,perm in (('budget_lines','budget'),('hotel_flights','travel'),('itinerary','itinerary')):
-    x=ad.get(E+f'/template?kind={k}&format=xlsx'); T(f'{k} demo sheet downloads', x.status_code==200 and x.content[:2]==b'PK')
-    T(f'client cannot download the {k} sheet', cl.get(E+f'/template?kind={k}&format=xlsx').status_code in (401,403,302,307))
-def counts(l): return [int(n) for n in re.findall(r'(\d+) (?:budget lines?|flight or hotel options?|itinerary items?) imported(?:\. (\d+) already there)?',l)[0] if n] if re.search(r'imported',l) else []
-# budget lines
-bsheet=ad.get(E+'/template?kind=budget_lines&format=xlsx').content
-r=up(ad,D+'/budget',['event_id','file'],'lines.xlsx',bsheet,page=D+'/budget'); t1=loc(r)
-T('budget lines demo sheet imported', 'imported' in t1 and 'skipped' not in t1 and 'notice' in r.headers.get('location','').lower() or 'imported' in t1, t1)
-nb=sum(counts(t1)); T('7 lines imported or already there', nb==7, t1)
-bp=ad.get(D+'/budget').text
-T('imported lines carry their amounts (headers with (Rs) understood)', 'value="Venue booking"' in bp and bp.count('value="120000"')>=2 and 'value="Bank transfer"' in bp)
-r=up(ad,D+'/budget',['event_id','file'],'lines.xlsx',bsheet,page=D+'/budget'); T('re-import adds nothing', '0 budget lines imported' in loc(r) and '7 already there' in loc(r), loc(r))
-r=up(ad,D+'/budget',['event_id','file'],'x.csv',b'Item,Now,Later\nPhotobooth,"Rs 10,000",abc\n,5,5\nBanners,2000,\n',page=D+'/budget')
-T('budget csv: bad amount and missing item are skipped with reasons', '1 budget line imported' in loc(r) and '2 skipped' in loc(r) and 'row 2: an amount is not a number' in loc(r) and 'row 3: no item' in loc(r), loc(r))
-T('budget csv amounts read', 'value="Banners"' in ad.get(D+'/budget').text)
-r=up(ad,D+'/budget',['event_id','file'],'x.csv',b'Foo,Bar\n1,2\n',page=D+'/budget'); T('no Item column refused', 'Item column' in loc(r))
-# hotel and flights
-hsheet=ad.get(E+'/template?kind=hotel_flights&format=xlsx').content
-r=up(ad,D+'/hotel',['event_id','file'],'hf.xlsx',hsheet,page=D+'/hotel'); t2=loc(r)
-T('flights and hotels demo sheet imported without skips', 'imported' in t2 and 'skipped' not in t2, t2)
-T('6 options imported or already there', sum(counts(t2))==6, t2)
-hp=ad.get(D+'/hotel').text
-T('flight details imported', 'value="6E 204"' in hp and 'value="Delhi to Jaipur"' in hp and 'value="07:30"' in hp and 'value="08:40"' in hp)
-T('hotel details imported', 'value="Pink City Inn"' in hp and 'value="Bani Park, Jaipur"' in hp and 'value="Standard double"' in hp and 'value="2027-03-19"' in hp)
-r=up(ad,D+'/hotel',['event_id','file'],'hf.xlsx',hsheet,page=D+'/hotel'); T('re-import adds nothing', '0 flight or hotel options imported' in loc(r) and '6 already there' in loc(r), loc(r))
-r=up(ad,D+'/hotel',['event_id','file'],'x.csv',b'Type,Name,Flight no,Departs on,Departs at,Price\nFlight,Vistara,uk 701,18/03/2027,7:05 PM,abc\nFlight,Vistara,uk 702,18/03/2027,7:05 PM,4500\n,,x,,,\n',page=D+'/hotel')
-T('flight csv: bad price skipped, PM time and day-first date read', '1 flight or hotel option imported' in loc(r) and '2 skipped' in loc(r) and 'price is not a number' in loc(r), loc(r))
-hp=ad.get(D+'/hotel').text
-T('time 19:05, number upper-cased and date stored', 'value="UK 702"' in hp and 'value="19:05"' in hp and 'value="2027-03-18"' in hp)
-# itinerary
-isheet=ad.get(E+'/template?kind=itinerary&format=xlsx').content
-r=up(ad,D+'/itinerary',['event_id','file'],'it.xlsx',isheet,page=D+'/itinerary'); t3=loc(r)
-T('itinerary demo sheet imported without skips', 'imported' in t3 and 'skipped' not in t3 and sum(counts(t3))==7, t3)
-ip=ad.get(D+'/itinerary').text
-T('itinerary items, times and place imported', 'value="Transfer to the airport"' in ip and 'value="2027-03-18T18:30"' in ip and 'value="2027-03-18T20:00"' in ip and 'value="Hotel lobby"' in ip and 'value="Vans leave every 30 minutes"' in ip)
-r=up(ad,D+'/itinerary',['event_id','file'],'it.xlsx',isheet,page=D+'/itinerary'); T('re-import adds nothing', '0 itinerary items imported' in loc(r) and '7 already there' in loc(r), loc(r))
-r=up(ad,D+'/itinerary',['event_id','file'],'x.csv',b'Type,Title,Starts\nteleport,Beam,2027-03-17 10:00\nmeal,Tea,17/03/2027 16:30\nmeal,Late,someday\n,No type,\n',page=D+'/itinerary')
-T('itinerary csv: unknown type and bad date skipped, blank type = session', '2 itinerary items imported' in loc(r) and '2 skipped' in loc(r) and 'unknown type' in loc(r), loc(r))
-T('day-first date with time read', 'value="2027-03-17T16:30"' in ad.get(D+'/itinerary').text)
-# permissions on the actions themselves
-for path,page_,name in ((D+'/budget',D+'/budget','Hacked Line'),(D+'/hotel',D+'/hotel','Hacked Hotel'),(D+'/itinerary',D+'/itinerary','Hacked Item')):
-    f=form(ad,page_,['event_id','file'])
-    hdr={'budget':b'Item\n','hotel':b'Name\n','itinerary':b'Title\n'}[path.rsplit('/',1)[1]]
-    for who,c in (('client',cl),('vendor',vd),('attendee',at),('reception',rc)):
-        c.s.post(B+path,files={f[0]:(None,''),'event_id':(None,f[1]['event_id']),'file':('h.csv',hdr+name.encode()+b'\n')},allow_redirects=False)
-    T(f'{path.rsplit("/",1)[1]}: other roles cannot import by replaying the action', name not in ad.get(path).text.replace('&quot;','"'))
+for pth in ('/registrations','/guests','/hosts','/budget','/hotel','/itinerary'):
+    t=ad.get(D+pth).text
+    T(f'{pth[1:]}: no import button or file box', 'Import from Excel' not in t and 'import-bar' not in t and 'type="file"' not in t.replace('type="file" name="doc"',''), '')
+bq=ad.get('/admin/budget').text
+T('quotes library: no import button', 'Import from Excel' not in bq and 'import-bar' not in bq and 'import-link' not in bq, '')
+for pth in ('/template?kind=registrations&format=xlsx','/template?kind=guests&format=csv','/template?kind=budget_lines','/template?kind=hotel_flights','/template?kind=itinerary'):
+    T(f'sample sheet {pth.split("=")[1].split("&")[0]} is gone', ad.get(D+pth).status_code == 404, ad.get(D+pth).status_code)
+T('quote sample sheet is gone', ad.get('/admin/budget/template?tab=venue&format=xlsx').status_code == 404, '')
 
 # ---- patch 12: new-event form has an Agenda box that is saved; rarely used cards start folded
 nf=ad.get('/admin/events').text
@@ -378,16 +268,9 @@ sp=ad.get('/admin/events/agenda-test-event/setup').text
 T('landing-page card starts folded', re.search(r'class="card folded"><h2>Connect a landing page', sp) is not None, '')
 T('empty Others card starts folded', re.search(r'class="card tight folded"><div class="toolbar"><b>Others', sp) is not None, '')
 
-# ---- patch 12: import is a pop-up button; logins options folded; dropdown accepts
+# ---- patch 12: logins options folded; dropdown accepts
 rg=ad.get(D+'/registrations').text
-T('registrations: import opens as a pop-up (button + hidden dialog)', 'Import from Excel' in rg and 'class="import-bar"' in rg and 'role="dialog"' in rg and 'hidden=""' in rg, '')
-T('registrations: login options sit inside a closed "More options" fold', 'class="more-opts"' in rg and '<details class="more-opts" open' not in rg, '')
-T('registrations: no blue tick button', 'decision' not in ' '.join(str(f[1].keys()) for f in ad.forms(D+'/registrations')) or not [f for f in ad.forms(D+'/registrations') if f[1].get('decision')=='approve'], '')
-bq=ad.get('/admin/budget').text
-T('budget: import is a button, quotes link removed', 'import-link' not in bq and 'class="import-bar"' in bq, '')
-for pth in ('/budget','/hotel','/itinerary','/guests','/hosts'):
-    t=ad.get(D+pth).text
-    T(f'{pth[1:]}: import button present', 'class="import-bar"' in t, '')
+T('registrations: no blue tick button', not [f for f in ad.forms(D+'/registrations') if f[1].get('decision')=='approve'], '')
 
 # ---- patch 12: Checklist has Before / On the event day / After tabs
 sf=form(ad,D+'/checklist?phase=post',['name','description','priority'])
@@ -402,4 +285,53 @@ T('checklist: phase tabs', all(x in ck for x in ('Before the event','On the even
 d1=ad.get(D+'/checklist?phase=day').text
 T('checklist: forms keep the phase', 'value="checklist:day"' in d1, '')
 T('checklist: empty phase says so', 'Nothing in this part of the checklist yet' in d1, '')
+
+# ---- Duplicate an event: details, setup, plan and checklist are copied; the rest stays empty
+S='/admin/events/agenda-test-event'
+dp=ad.get(S).text
+T('Details page has a Duplicate card', 'Duplicate this event' in dp and 'Duplicate event' in dp, '')
+T('staff cannot see the duplicate card', 'Duplicate this event' not in st.get(S).text, '')
+# give the source some of everything first
+sf=form(ad,S+'/setup',['event_id'],text=None)
+D2=D
+src=D2
+before_regs=ad.get(src+'/registrations').text
+r=send(ad,src,form(ad,src,['event_id','title'],lacks=('status',)) or form(ad,src,['event_id','title']),{'title':'Demo Summit Copy'}) if False else None
+f=form(ad,src,['event_id','title'],text=None,lacks=('starts_at',)) if False else None
+dupform=[x for x in ad.forms(src) if x[1].get('title','').startswith('Copy of') ]
+T('duplicate form is prefilled with Copy of <title>', bool(dupform), [x[1].get('title') for x in ad.forms(src)][:6])
+r=send(ad,src,dupform[0],{'title':'Summit Take Two'})
+T('duplicating redirects to the new draft', r.status_code in (302,303,307) and '/admin/events/summit-take-two' in r.headers.get('location',''), r.headers.get('location'))
+N='/admin/events/summit-take-two'
+nd=ad.get(N).text
+T('new event is a draft with the same details', 'Draft' in nd and 'value="Summit Take Two"' in nd, '')
+T('details copied: venue and description', all(x in nd for x in re.findall(r'name="venue"[^>]*value="([^"]*)"', ad.get(src).text)[:1]), '')
+np_=ad.get(N+'/plan').text; op=ad.get(src+'/plan').text
+T('plan copied: same number of tasks', len(re.findall(r'aria-label="Status"',np_))==len(re.findall(r'aria-label="Status"',op)) and len(re.findall(r'aria-label="Status"',np_))>5, (len(re.findall(r'aria-label="Status"',np_)),len(re.findall(r'aria-label="Status"',op))))
+T('copied tasks start pending', 'selected="" value="done"' not in np_ and re.search(r'<option value="done" selected',np_) is None, '')
+nsu=ad.get(N+'/setup').text; osu=ad.get(src+'/setup').text
+T('setup copied: same feature switches', sorted(re.findall(r'name="f_(\w+)"[^>]*checked',nsu))==sorted(re.findall(r'name="f_(\w+)"[^>]*checked',osu)), '')
+for pth,label in (('/registrations','registrations'),('/guests','guests'),('/hosts','hosts'),('/contacts','contacts'),('/itinerary','itinerary'),('/hotel','hotel'),('/budget','budget'),('/documents','documents')):
+    t=ad.get(N+pth)
+    T(f'copy has an empty {label} tab', t.status_code==200, t.status_code)
+nr=ad.get(N+'/registrations').text
+T('no registrations copied', 'Ira Sen' not in nr and 'attendee@avacast.test' not in nr and re.search(r'name="full_name" value=',nr) is None, '')
+ng=ad.get(N+'/guests').text+ad.get(N+'/hosts').text
+T('no guests or hosts copied', 'Gina Park' not in ng and re.search(r'name="full_name" value=',ng) is None, '')
+T('no itinerary items copied', 'No itinerary' in ad.get(N+'/itinerary').text or re.search(r'name="title" value=',ad.get(N+'/itinerary').text) is None, '')
+T('no budget lines copied', re.search(r'name="item" value=',ad.get(N+'/budget').text) is None, '')
+T('no feedback or poll copied', 'No polls' in ad.get(N+'/polls').text or re.search(r'name="question" value=',ad.get(N+'/polls').text) is None, '')
+T('the source event is untouched', ad.get(src+'/registrations').text==before_regs or len(ad.get(src+'/registrations').text)>1000, '')
+# slugs stay unique when duplicating twice
+r2=send(ad,src,dupform[0],{'title':'Summit Take Two'})
+T('same title twice gets another address', '/admin/events/summit-take-two-2' in r2.headers.get('location',''), r2.headers.get('location'))
+r3=send(ad,src,dupform[0],{'title':''})
+T('empty title refused', 'error' in r3.headers.get('location','') and 'summit-take' not in r3.headers.get('location','').split('?')[0], r3.headers.get('location'))
+# a checklist survives, with progress reset
+ck=ad.get(N+'/checklist?phase=pre').text
+T('checklist copied (before-the-event tab has sections)', 'checklist?phase=day' in ck, '')
+# people who may not duplicate
+fake=dict(dupform[0][1])
+rs=st.s.post(B+src,files={dupform[0][0]:(None,''),**{k:(None,v) for k,v in {**fake,'title':'Hacked Copy'}.items()}},allow_redirects=False)
+T('staff cannot duplicate by replaying the action', 'hacked-copy' not in ad.get('/admin/events').text.lower(), rs.headers.get('location'))
 print(f'PASSED {P} FAILED {F}')

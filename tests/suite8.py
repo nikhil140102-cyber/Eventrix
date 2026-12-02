@@ -150,16 +150,6 @@ T('reason shown (moved to Hosts tab)', 'Flight cancelled' in g2)
 T('stats follow', re.search(r'<b>1</b><span>Not attended',g2) is not None)
 T('moved host gone from Guests tab', 'Cab Rider' not in ad.get('/admin/events/demo-summit-2027/guests').text.split('Cab pickup list')[0])
 r=send(ad,'/admin/events/demo-summit-2027/hosts',uf,{'status':'weird'}); T('bad status refused', 'error' in loc(r))
-# import with the manager's column names
-csvtxt='Name,Business Email,Mobile Number,Company name,Designation,Arrival Status,Invited By,Type,Cab,Pickup Address,Drop Address,Reason\nImp One,imp1@example.test,+91 1,Acme,Head,Yes,Kannha,Guest,Yes,Dadar,Hotel,\nImp Two,imp2@example.test,+91 2,Beta,CEO,No,Vanshaj,Host,No,,,Busy\n'
-imp=[x for x in ad.forms('/admin/events/demo-summit-2027/guests') if 'file' in x[1]][0]
-files={imp[0]:(None,''),'event_id':(None,imp[1]['event_id']),'file':('guests.csv',csvtxt.encode(),'text/csv')}
-r=ad.s.post(B+'/admin/events/demo-summit-2027/guests',files=files,allow_redirects=False)
-T('import accepted', 'import=' in loc(r), loc(r))
-g3=ad.get('/admin/events/demo-summit-2027/guests').text+ad.get('/admin/events/demo-summit-2027/hosts').text
-T('imported guests present', 'Imp One' in g3 and 'Imp Two' in g3)
-T('Yes/No arrival mapped', re.search(r'<option value="attended" selected',g3) is not None)
-T('Host type and cab imported', 'Dadar' in g3+ad.get('/admin/events/demo-summit-2027/cab').text and 'Busy' in g3+ad.get('/admin/events/demo-summit-2027/cab').text)
 # ---- plan tasks: status, Managed by, group
 dt=ad.get(PB).text
 T('status select + legend on the plan', dt.count('aria-label="Status"')>=15 and 'Work in progress' in dt and 'Not required' in dt)
@@ -187,7 +177,7 @@ H='/admin/events/demo-summit-2027/hosts'
 hp=ad.get(H); T('Hosts tab opens', hp.status_code==200 and 'Host list' in hp.text)
 gt=ad.get('/admin/events/demo-summit-2027/guests').text
 T('tab order: Guests then Hosts', gt.find('>Guests<')>0 and gt.find('>Hosts<')>gt.find('>Guests<') and gt.find('>Itinerary<')>gt.find('>Hosts<'))
-T('Imp Two (host) only on Hosts tab', 'Imp Two' in hp.text and 'Imp Two' not in gt.split('Cab pickup list')[0] and 'Imp One' in gt and 'Imp One' not in hp.text)
+T('a guest set to Host appears only on the Hosts tab', 'Cab Rider' in hp.text and 'Cab Rider' not in gt.split('Cab pickup list')[0])
 hf=[x for x in ad.forms(H) if 'side' in x[1] and 'designation' in x[1] and not x[1].get('id')][0]
 r=send(ad,H,hf,{'full_name':'Host Hari','email':'hari@example.test','phone':'+91 99','company':'Avacast','designation':'Account lead','status':'confirmed','side':'host'})
 T('host added, back on Hosts tab', 'Host added' not in loc(r) and '/hosts' in loc(r) and 'Guest added' in loc(r), loc(r))

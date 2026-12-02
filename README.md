@@ -208,3 +208,7 @@ Vercel limits: a request body can be about 4.5 MB, so uploads and imports are ca
 - Checklist has tabs again: Before the event / On the event day / After the event (and Other sections when there are any), each with its done count. Adding a section keeps you on the tab you are in.
 - New event and Details forms use fewer rows: Title is wider, Description and Agenda sit side by side.
 - The Capacity (seats) box and drop-downs are narrower.
+
+## Update 16 (patch 14)
+- The "Import from Excel" feature is removed from every page (guests, hosts, registrations, budget, quotes, hotel, itinerary), together with the sample sheets.
+- New: **Duplicate this event** (Details tab). It makes a new draft with the same details, setup (feature switches), plan and checklist. Every task starts again as pending. Guests, registrations, hosts, contacts, polls, feedback, itinerary, hotel, budget and documents start empty.

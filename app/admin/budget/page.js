@@ -2,8 +2,6 @@ import Link from 'next/link';
 import Dash from '@/components/Dash.js';
 import Act from '@/components/Act.js';
 import * as Q from '@/app/actions/quotes.js';
-import { importQuotes } from '@/app/actions/imports.js';
-import SheetImport from '@/components/SheetImport.js';
 import { Alert, PageHead } from '@/components/ui.js';
 import { requireUser } from '@/lib/auth.js';
 import { can } from '@/lib/permissions.js';
@@ -77,12 +75,6 @@ export default async function BudgetHome({ searchParams }) {
           <Link key={t.key} href={`/admin/budget?tab=${t.key}`} className={`tab${t.key === cur.key ? ' act' : ''}`}>{t.label}{counts[t.key] ? <span className="muted small"> {counts[t.key]}</span> : null}</Link>
         ))}
       </nav>
-
-      {manage ? (
-        <SheetImport id="import" action={importQuotes} fields={{ tab: cur.key }} sampleBase={`/admin/budget/template?tab=${cur.key}`}
-          title={`Import ${cur.label.toLowerCase()} quotes from Excel`}
-          help={`One quote per row: Vendor, Category, What it covers, Amount, Per, Valid until, Contact name, Contact phone, Notes. Only Vendor is required. Rows without a category go into ${cur.key === 'other' ? 'Other' : `"${cur.cats[0]}"`}; a quote that is already here is not added twice.`} />
-      ) : null}
 
       <div className="card tight">
         <div className="toolbar"><b>{cur.label}</b><span className="muted small">{cur.blurb} {quotes.length} {quotes.length === 1 ? 'quote' : 'quotes'}{cat ? ` in ${cat}` : ''}{quotes.length ? ` · ₹${inr(total)} together` : ''}</span></div>

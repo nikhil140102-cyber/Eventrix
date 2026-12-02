@@ -79,15 +79,9 @@ _af=[x for x in ad.forms(gp) if 'phone' in x[1] and 'id' not in x[1]]
 T('add guest form has phone', bool(_af))
 if _af: ad.s.post(B+gp,files={_af[0][0]:(None,''),**{k:(None,str(v)) for k,v in {**_af[0][1],'full_name':'Phone Guest','email':'phone.guest@x.test','phone':'+91 99999 00001','company':'PhoneCo'}.items()}},allow_redirects=False)
 T('guest added with phone', '+91 99999 00001' in ad.get(gp).text)
-# import csv with phone
-csvdata='Name,Email,Phone,Company,Status\nImp One,imp.one@x.test,+91 88888 00001,ImpCo,confirmed\nImp Two,,+91 88888 00002,ImpCo,invited\n'
-imp=[x for x in ad.forms(gp) if 'file' in x[1]]
-T('guest import form', bool(imp))
-if imp:
-    k,fl,_=imp[0]
-    r=ad.s.post(B+gp,files={k:(None,''),'event_id':(None,fl['event_id']),'file':('g.csv',csvdata.encode(),'text/csv')},allow_redirects=False)
-    pg=ad.get(gp).text
-    T('imported guests with phone', '+91 88888 00001' in pg and '+91 88888 00002' in pg, ad.loc(r))
+# a second guest with a phone, added with the form (the Excel import was removed)
+if _af: ad.s.post(B+gp,files={_af[0][0]:(None,''),**{k:(None,str(v)) for k,v in {**_af[0][1],'full_name':'Imp One','email':'imp.one@x.test','phone':'+91 88888 00001','company':'ImpCo','status':'confirmed'}.items()}},allow_redirects=False)
+T('second guest with phone added', '+91 88888 00001' in ad.get(gp).text)
 body=ad.get('/admin/database/export?q=imp.one').content.decode()
 T('database csv has guest phone', '+91 88888 00001' in body, body[-200:])
 T('database page shows guest phone', '+91 99999 00001' in ad.get('/admin/database?q=phone.guest').text)
@@ -95,9 +89,6 @@ T('database page shows guest phone', '+91 99999 00001' in ad.get('/admin/databas
 f=[x for x in ad.forms(gp) if x[1].get('email')=='phone.guest@x.test'][0]
 ad.s.post(B+gp,files={f[0]:(None,''),**{k:(None,v) for k,v in {**f[1],'phone':'+91 77777 00007'}.items()}},allow_redirects=False)
 T('guest phone edited', '+91 77777 00007' in ad.get(gp).text)
-# sample sheets have the new columns
-tp=ad.get(f'/admin/events/{slug}/template?kind=guests&format=csv').text
-T('guest sample csv columns', tp.startswith('Name,Email,Phone,Company'), tp[:60])
 # formula neutralised, using the admin add-registration form
 rf=[x for x in ad.forms(f'/admin/events/{slug}/registrations') if {'full_name','email'}<=set(x[1]) and 'id' not in x[1]][0]
 ad.s.post(B+f'/admin/events/{slug}/registrations',files={rf[0]:(None,''),**{k:(None,v) for k,v in {**rf[1],'full_name':'=HYPERLINK("http://evil.test","x")','email':'formula2@x.test'}.items()}},allow_redirects=False)

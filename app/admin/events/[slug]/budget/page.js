@@ -9,8 +9,6 @@ import { can } from '@/lib/permissions.js';
 import { inr, rupees } from '@/lib/money.js';
 import { PAYMENT_MODES, budgetSummary, categoryPivot, paidBySummary } from '@/lib/budget.js';
 
-import { importBudgetLines } from '@/app/actions/imports.js';
-import SheetImport from '@/components/SheetImport.js';
 import { QUOTE_TABS, OTHER_TAB, tabOfCategory } from '@/lib/quotegroups.js';
 export const dynamic = 'force-dynamic';
 
@@ -95,11 +93,6 @@ export default async function BudgetTab({ params, searchParams }) {
           </form>
         ) : null}
       </div>
-
-      {manage ? (
-        <SheetImport action={importBudgetLines} fields={{ event_id: e.id }} sampleBase={`/admin/events/${e.slug}/template?kind=budget_lines`}
-          title="Import budget lines from Excel" help="One line per row: Item, Needed now, Needed later, Payment mode. Only Item is required. A line that is already here is not added twice." />
-      ) : null}
 
       {manage ? (
         <form action={addQuoteToEvent} className="card">

@@ -4,8 +4,6 @@ import * as T from '@/app/actions/travel.js';
 import { db } from '@/lib/db.js';
 import { inr } from '@/lib/money.js';
 
-import { importTravelOptions } from '@/app/actions/imports.js';
-import SheetImport from '@/components/SheetImport.js';
 export const dynamic = 'force-dynamic';
 
 const day = (d) => (d ? new Date(d).toISOString().slice(0, 10) : '');
@@ -62,8 +60,6 @@ export default async function HotelTab({ params, searchParams }) {
 
   return (
     <EventFrame event={e} tab="hotel" sp={sp}>
-      <SheetImport action={importTravelOptions} fields={{ event_id: e.id }} sampleBase={`/admin/events/${e.slug}/template?kind=hotel_flights`}
-        title="Import flights and hotels from Excel" help="One option per row. Type is Flight or Hotel; fill the flight number, route, times, or the check-in, check-out, room and address. Only Name is required." />
       <div className="card tight">
         <div className="toolbar"><b>Flight options</b><span className="muted small">Add each flight you are considering (flight number, departure and arrival), compare the prices, then pick one. Then give it to guests from the Guest travel tab.</span></div>
         <table className="tbl-pad sticky-first">

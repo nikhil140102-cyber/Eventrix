@@ -1,7 +1,8 @@
 import EventFrame, { Hid, loadAdminEvent } from '@/components/EventFrame.js';
 import { Progress, Stat } from '@/components/ui.js';
-import { deleteEvent, updateEvent } from '@/app/actions/admin.js';
+import { deleteEvent, duplicateEvent, updateEvent } from '@/app/actions/admin.js';
 import { db } from '@/lib/db.js';
+import { can } from '@/lib/permissions.js';
 import { toInput, FORMATS } from '@/lib/format.js';
 import FormatPicker from '@/components/FormatPicker.js';
 
@@ -10,7 +11,8 @@ export const dynamic = 'force-dynamic';
 export default async function EventDetails({ params, searchParams }) {
   const { slug } = await params;
   const sp = await searchParams;
-  const { event: e } = await loadAdminEvent(slug);
+  const { user, event: e } = await loadAdminEvent(slug);
+  const mayDuplicate = await can(user.id, 'event.create');
   const s = await db.one('select * from v_event_dashboard where event_id = $1', [e.id]);
   const awaiting = (await db.one(`select count(*)::int as n from registrations where event_id = $1 and status = 'pending'`, [e.id])).n;
   return (
@@ -49,6 +51,18 @@ export default async function EventDetails({ params, searchParams }) {
         </div>
         <button>Save event</button>
       </form>
+
+      {mayDuplicate ? (
+      <form action={duplicateEvent} className="card">
+        <h2>Duplicate this event</h2>
+        <p className="muted small">Makes a new draft event with the same details, setup, plan and checklist. Guests, registrations, hosts, itinerary, hotel, budget and documents start empty, and every task starts as pending.</p>
+        <Hid eventId={e.id} />
+        <div className="form-grid">
+          <div className="span-2"><label htmlFor="dup_title">Title of the new event</label><input id="dup_title" name="title" defaultValue={`Copy of ${e.title}`.slice(0, 200)} required /></div>
+        </div>
+        <button className="secondary">Duplicate event</button>
+      </form>
+      ) : null}
 
       <div className="card folded">
         <h2>Delete this event</h2>

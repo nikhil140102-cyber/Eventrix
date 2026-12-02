@@ -1,8 +1,6 @@
 import EventFrame, { Hid, loadAdminEvent } from '@/components/EventFrame.js';
 import Act from '@/components/Act.js';
 import * as S from '@/app/actions/setup.js';
-import { importItinerary } from '@/app/actions/imports.js';
-import SheetImport from '@/components/SheetImport.js';
 import { db } from '@/lib/db.js';
 import { toInput } from '@/lib/format.js';
 
@@ -25,8 +23,6 @@ export default async function ItineraryTab({ params, searchParams }) {
   ]);
   return (
     <EventFrame event={e} tab="itinerary" sp={sp}>
-      <SheetImport action={importItinerary} fields={{ event_id: e.id }} sampleBase={`/admin/events/${e.slug}/template?kind=itinerary`}
-        title="Import the itinerary from Excel" help="One item per row: Type, Title, Starts, Ends, Where, Notes. Imported items are for everyone; give one to a guest or group afterwards. Only Title is required." />
       <div className="card tight">
         <div className="toolbar"><b>Itinerary</b><span className="muted small">What guests see in their timeline : airport pickups, transfers, meals. Each item is for everyone, one group or one guest. Times are IST.</span></div>
         <table className="tbl-pad sticky-first">
