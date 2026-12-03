@@ -4,6 +4,8 @@ import RowEdit from '@/components/RowEdit.js';
 import * as S from '@/app/actions/setup.js';
 import { db } from '@/lib/db.js';
 import { toInput } from '@/lib/format.js';
+import { eventPeople, personLabel } from '@/lib/eventtools.js';
+import { DateField } from '@/components/PlanControls.js';
 
 export const dynamic = 'force-dynamic';
 const TYPES = ['pickup', 'transfer', 'flight', 'hotel', 'meal', 'session', 'other'];
@@ -14,13 +16,13 @@ export default async function ItineraryTab({ params, searchParams }) {
   const { event: e } = await loadAdminEvent(slug, 'itinerary.manage');
   const [items, groups, guests] = await Promise.all([
     db.rows(
-      `select i.*, u.full_name as guest, g.name as group_name from itinerary_items i
-         left join users u on u.id = i.user_id left join event_groups g on g.id = i.group_id
+      `select i.*, coalesce(pg.full_name, u.full_name) as guest, pg.side as guest_side, g.name as group_name from itinerary_items i
+         left join users u on u.id = i.user_id left join guests pg on pg.id = i.guest_id left join event_groups g on g.id = i.group_id
         where i.event_id = $1 order by i.starts_at nulls last, i.created_at`,
       [e.id]
     ),
     db.rows('select id, name from event_groups where event_id = $1 order by position', [e.id]),
-    db.rows(`select u.id, u.full_name, u.email from registrations r join users u on u.id = r.user_id where r.event_id = $1 and r.status in ('confirmed','attended') order by u.full_name limit 300`, [e.id]),
+    eventPeople(e.id),
   ]);
   return (
     <EventFrame event={e} tab="itinerary" sp={sp}>
@@ -35,11 +37,11 @@ export default async function ItineraryTab({ params, searchParams }) {
                 <tr key={i.id}>
                   <td><select form={fid} name="type" defaultValue={i.type}>{TYPES.map((t) => <option key={t}>{t}</option>)}</select></td>
                   <td style={{ minWidth: 170 }}><input form={fid} name="title" defaultValue={i.title} style={{ fontWeight: 600 }} /></td>
-                  <td><input form={fid} name="starts_at" type="datetime-local" defaultValue={toInput(i.starts_at)} /></td>
-                  <td><input form={fid} name="ends_at" type="datetime-local" defaultValue={toInput(i.ends_at)} /></td>
+                  <td><DateField form={fid} name="starts_at" defaultValue={toInput(i.starts_at)} text="Starts" label="Starts" type="datetime-local" /></td>
+                  <td><DateField form={fid} name="ends_at" defaultValue={toInput(i.ends_at)} text="Ends" label="Ends" type="datetime-local" /></td>
                   <td><input form={fid} name="location" defaultValue={i.location} /></td>
                   <td style={{ minWidth: 180 }}><input form={fid} name="notes" defaultValue={i.notes} /></td>
-                  <td className="muted small">{i.user_id ? i.guest || 'One guest' : i.group_id ? `Group: ${i.group_name}` : 'Everyone'}</td>
+                  <td className="muted small">{i.user_id || i.guest_id ? `${i.guest || 'One guest'}${i.guest_side === 'host' ? ' (host)' : ''}` : i.group_id ? `Group: ${i.group_name}` : 'Everyone'}</td>
                   <td className="sticky-act"><div className="stack">
                     <form id={fid} action={S.updateItineraryItem}><Hid eventId={e.id} tab="itinerary" id={i.id} /><RowEdit /></form>
                     <form action={S.deleteItineraryItem}><Hid eventId={e.id} tab="itinerary" id={i.id} /><Act k="remove" /></form>
@@ -61,9 +63,9 @@ export default async function ItineraryTab({ params, searchParams }) {
           <div><label htmlFor="it_end">Ends</label><input id="it_end" name="ends_at" type="datetime-local" /></div>
           <div><label htmlFor="it_loc">Where</label><input id="it_loc" name="location" /></div>
           <div><label htmlFor="it_notes">Notes</label><input id="it_notes" name="notes" /></div>
-          <div><label htmlFor="it_who">For</label><select id="it_who" name="who" defaultValue="all"><option value="all">Everyone</option><option value="group">One group</option><option value="guest">One guest</option></select></div>
+          <div><label htmlFor="it_who">For</label><select id="it_who" name="who" defaultValue="all"><option value="all">Everyone</option><option value="group">One group</option><option value="guest">One guest or host</option></select></div>
           <div><label htmlFor="it_group">Group (if &quot;One group&quot;)</label><select id="it_group" name="group_id" defaultValue=""><option value="">–</option>{groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></div>
-          <div><label htmlFor="it_guest">Guest (if &quot;One guest&quot;)</label><select id="it_guest" name="user_id" defaultValue=""><option value="">–</option>{guests.map((g) => <option key={g.id} value={g.id}>{g.full_name || g.email}</option>)}</select></div>
+          <div><label htmlFor="it_guest">Guest or host (if &quot;One guest&quot;)</label><select id="it_guest" name="guest_id" defaultValue=""><option value="">–</option>{guests.map((g) => <option key={g.id} value={g.id}>{personLabel(g)}</option>)}</select></div>
         </div>
         <button>Add to itinerary</button>
       </form>

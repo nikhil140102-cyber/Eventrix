@@ -234,3 +234,13 @@ Vercel limits: a request body can be about 4.5 MB, so uploads and imports are ca
 - Plan: the "Depends on" box is now called "Dependency".
 - Guest travel is split into Cabs, Flights and Hotels (own table and add form each). Cabs have optional driver name, phone and vehicle number, plus pick-up and drop places. Guests see each booking as a card inside their itinerary (migration 014).
 - QR check-in: each guest and host has a signed pass (lib/qrpass.js; nothing extra is stored). Guests see their QR in the portal, admins print passes from Guests/Hosts > Check-in passes, and the Reception desk has a "Scan a QR pass" card (camera, or handheld scanner / typed code). Scanning marks the person arrived; scanning twice never undoes it. Camera scanning uses the browser's own QR reader (Chrome on Android, Mac); drop jsQR as public/vendor/jsQR.js to enable it elsewhere.
+
+## Update 21 (patch 19)
+- Edit pop-up: the pencil on any table row opens a window with that row's details; Save writes them to the table, Cancel or Esc closes it. (Fixed: Save now works, the title shows the person or item, and tick-boxes show their name.)
+- Dates are compact: a short "Due date" / "From" / "Starts" label (or the chosen date like 12 Mar) with a calendar icon, instead of the long mm/dd/yyyy box. The Plan page stage row no longer overlaps. The same box is used in the Plan, Itinerary, Cab/Flight/Hotel bookings, Hotel and flight options, Cab quotes, Expenses and Budget quotes tables.
+- Budget and quotes: the stat cards (Quotes, Vendors, Expired, In use, Together) are hidden; the summary line stays.
+- Guests and hosts appear together (hosts marked "host") when you pick a person for a cab, flight or hotel booking, an Itinerary item, and in the Documents list. Hosts' bookings, itinerary items and documents are kept against the host; if they also have a login they see them in their portal.
+- Registrations now have three statuses: pending, waitlisted, confirmed. Confirming a registration adds the person to Guests (as before). Older cancelled/rejected/attended rows keep their status.
+- Cab, Flight and Hotel are now part of the Itinerary tab. One menu: Schedule, Cab, Flights, Hotels, Flight & hotel options, Cab list & quotes. In Setup the three separate modules are replaced by three switches: Cab, Flight, Hotel (events that had Guest tickets / Hotel and flights switched on get Flight and Hotel on).
+- Database: migrations 015 (bookings, itinerary items and documents can belong to any guest or host) and 016 (the three switches) run by themselves when the app starts.
+

@@ -1,38 +1,87 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { Pencil, Save } from '@/components/icons.js';
+import { createPortal } from 'react-dom';
+import { Pencil } from '@/components/icons.js';
 
-// Edit button for a table row. The row's fields are read-only until the button is pressed; then the same button becomes Save.
-// It lives inside the row's own <form>, so Save posts exactly what the row's fields contain.
+// Edit button for a table row. The row's fields stay read-only in the table. Pressing the button opens a pop-up with the same
+// details; Save posts the pop-up's fields through the row's own form, Cancel (or Esc) closes it and changes nothing.
+const FIELD = 'input[form], select[form], textarea[form]';
+
 export default function RowEdit({ row = 'tr' }) {
-  const [editing, setEditing] = useState(false);
-  const ref = useRef(null);
-  const tr = () => ref.current && ref.current.closest(row);
-  const controls = () => (tr() ? [...tr().querySelectorAll('input[form], select[form]')].filter((c) => c.type !== 'hidden') : []);
-  useEffect(() => { const t = tr(); if (t) t.classList.add('ro'); controls().forEach((c) => { c.disabled = true; }); }, []);
+  const [open, setOpen] = useState(false);
+  const [title, setTitle] = useState('');
+  const [formId, setFormId] = useState('');
+  const btn = useRef(null);
+  const holder = useRef(null);
+  const tr = () => btn.current && btn.current.closest(row);
+  const originals = () => (tr() ? [...tr().querySelectorAll(FIELD)].filter((c) => c.type !== 'hidden') : []);
+
+  // The table row itself is always read-only.
+  useEffect(() => { const t = tr(); if (t) t.classList.add('ro'); originals().forEach((c) => { c.disabled = true; }); }, []);
+  // The pop-up closes once the row's form is sent (the page then shows the saved row).
   useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape' && editing) stop(true); };
+    const f = btn.current && btn.current.closest('form'); if (!f) return undefined;
+    const done = () => setTimeout(() => setOpen(false), 0);
+    f.addEventListener('submit', done); return () => f.removeEventListener('submit', done);
+  }, []);
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape') setOpen(false); };
     document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  });
+    document.body.style.overflow = 'hidden';
+    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = ''; };
+  }, [open]);
+
   function start() {
     const t = tr(); if (!t) return;
-    t.classList.remove('ro'); t.classList.add('editing');
-    const cs = controls(); cs.forEach((c) => { c.disabled = false; });
-    const first = cs.find((c) => c.type !== 'checkbox'); if (first) first.focus();
-    setEditing(true);
+    const f = btn.current.closest('form');
+    setFormId(f ? f.getAttribute('id') || '' : '');
+    const firstCtl = originals().find((c) => c.tagName !== 'SELECT' && c.type !== 'checkbox' && c.value);
+    const first = t.querySelector('td'); const txt = first ? first.innerText.split('\n')[0].trim() : '';
+    setTitle((firstCtl ? String(firstCtl.value) : txt).slice(0, 60));
+    setOpen(true);
   }
-  function stop(reset) {
-    const t = tr(); if (!t) return;
-    if (reset) controls().forEach((c) => { if (c.type === 'checkbox') c.checked = c.defaultChecked; else if (c.tagName === 'SELECT') [...c.options].forEach((o) => { o.selected = o.defaultSelected; }); else c.value = c.defaultValue; });
-    t.classList.add('ro'); t.classList.remove('editing');
-    controls().forEach((c) => { c.disabled = true; });
-    setEditing(false);
-  }
-  // Pressing the button while not editing only opens the row; while editing it submits (saves).
-  return editing ? (
-    <button ref={ref} className="small ib" title="Save your changes" aria-label="Save changes"><Save /></button>
-  ) : (
-    <button ref={ref} type="button" className="small ib" title="Edit" aria-label="Edit" onClick={start}><Pencil /></button>
+
+  // Build the pop-up's fields from the row: one labelled copy of each field, named and linked to the same form.
+  useEffect(() => {
+    const box = holder.current; const t = tr(); if (!open || !box || !t) return;
+    box.innerHTML = '';
+    const heads = [...(t.closest('table')?.querySelectorAll('thead th') || [])].map((h) => h.innerText.trim());
+    let n = 0;
+    originals().forEach((orig) => {
+      const cell = orig.closest('td'); const idx = cell ? [...t.children].indexOf(cell) : -1;
+      const several = cell ? cell.querySelectorAll(FIELD).length > 1 : false;
+      const hint = orig.getAttribute('aria-label') || orig.getAttribute('placeholder') || orig.name.replace(/_/g, ' ');
+      const text = (idx >= 0 && heads[idx] ? heads[idx] : hint) + (several && idx >= 0 && heads[idx] && hint ? ` (${hint})` : '');
+      const copy = orig.cloneNode(true);
+      copy.disabled = false; copy.id = `re-${Date.now()}-${n++}`;
+      if (copy.type === 'checkbox' || copy.type === 'radio') copy.checked = orig.checked;
+      else if (copy.tagName === 'SELECT') copy.selectedIndex = orig.selectedIndex;
+      else copy.value = orig.value;
+      const wrap = document.createElement('div'); wrap.className = `modal-field${copy.tagName === 'TEXTAREA' || /details|notes|address|description/i.test(`${text} ${orig.name}`) ? ' wide' : ''}`;
+      const lab = document.createElement('label'); lab.htmlFor = copy.id; lab.textContent = copy.type === 'checkbox' && orig.getAttribute('aria-label') ? orig.getAttribute('aria-label') : text;
+      if (copy.type === 'checkbox') { wrap.className += ' check'; wrap.appendChild(copy); wrap.appendChild(lab); } else { wrap.appendChild(lab); wrap.appendChild(copy); }
+      box.appendChild(wrap);
+    });
+    const firstField = box.querySelector('input:not([type=checkbox]), select, textarea'); if (firstField) firstField.focus();
+  }, [open]);
+
+  return (
+    <>
+      <button ref={btn} type="button" className="small ib" title="Edit" aria-label="Edit" onClick={start}><Pencil /></button>
+      {open ? createPortal(
+        <div className="modal-back" onMouseDown={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
+          <div className="modal" role="dialog" aria-modal="true" aria-label={`Edit ${title}`}>
+            <div className="modal-head"><b>Edit{title ? `: ${title}` : ''}</b><button type="button" className="ib small secondary" aria-label="Close" onClick={() => setOpen(false)}>×</button></div>
+            <div className="modal-fields" ref={holder} />
+            <div className="modal-actions">
+              <button type="button" className="secondary" onClick={() => setOpen(false)}>Cancel</button>
+              <button type="submit" form={formId || undefined}>Save</button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      ) : null}
+    </>
   );
 }

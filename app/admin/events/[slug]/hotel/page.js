@@ -4,6 +4,7 @@ import RowEdit from '@/components/RowEdit.js';
 import * as T from '@/app/actions/travel.js';
 import { db } from '@/lib/db.js';
 import { inr } from '@/lib/money.js';
+import { DateField } from '@/components/PlanControls.js';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,16 +32,16 @@ export default async function HotelTab({ params, searchParams }) {
           <>
             <td><input form={fid} name="flight_no" defaultValue={r.flight_no} placeholder="AI 887" aria-label="Flight number" style={{ width: 90 }} /></td>
             <td><input form={fid} name="leg" defaultValue={r.leg} placeholder="Delhi to Mumbai" aria-label="Route" /></td>
-            <td><input form={fid} name="on_date" type="date" defaultValue={day(r.on_date)} aria-label="Departure date" /></td>
+            <td><DateField form={fid} name="on_date" defaultValue={day(r.on_date)} text="Departs" label="Departure date" /></td>
             <td><input form={fid} name="dep_time" type="time" defaultValue={r.dep_time} aria-label="Departs" /></td>
-            <td><input form={fid} name="arr_on" type="date" defaultValue={day(r.arr_on)} aria-label="Arrival date" /></td>
+            <td><DateField form={fid} name="arr_on" defaultValue={day(r.arr_on)} text="Arrives" label="Arrival date" /></td>
             <td><input form={fid} name="arr_time" type="time" defaultValue={r.arr_time} aria-label="Arrives" /></td>
           </>
         ) : (
           <>
             <td style={{ minWidth: 170 }}><input form={fid} name="address" defaultValue={r.address} placeholder="Address" aria-label="Address" /></td>
-            <td><input form={fid} name="check_in" type="date" defaultValue={day(r.check_in)} aria-label="Check-in" /></td>
-            <td><input form={fid} name="check_out" type="date" defaultValue={day(r.check_out)} aria-label="Check-out" /></td>
+            <td><DateField form={fid} name="check_in" defaultValue={day(r.check_in)} text="Check-in" label="Check-in" /></td>
+            <td><DateField form={fid} name="check_out" defaultValue={day(r.check_out)} text="Check-out" label="Check-out" /></td>
             <td><input form={fid} name="room_type" defaultValue={r.room_type} placeholder="Deluxe twin" aria-label="Room type" /></td>
             <td><input form={fid} name="rooms" type="number" min="1" defaultValue={r.rooms ?? ''} aria-label="Rooms" style={{ width: 70 }} /></td>
             <td style={{ minWidth: 150 }}><input form={fid} name="distance" defaultValue={r.distance} placeholder="2 km from the venue" aria-label="Distance" /></td>

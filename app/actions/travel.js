@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import { db } from '@/lib/db.js';
 import { guard, str, url } from '@/lib/guard.js';
 import { isUuid, fromInput } from '@/lib/format.js';
-import { eventById } from '@/lib/eventtools.js';
+import { eventById, eventGuest, pickPerson } from '@/lib/eventtools.js';
 import { money, dateOrNull } from '@/lib/money.js';
 import { audit } from '@/lib/audit.js';
 
@@ -62,14 +62,21 @@ export async function assignOption(formData) {
   const { e, user } = await travelEvent(formData);
   const optId = str(formData, 'option_id');
   const opt = isUuid(optId) ? await db.one('select * from travel_options where id = $1 and event_id = $2', [optId, e.id]) : null;
-  const ids = formData.getAll('user_id').map(String).filter(isUuid).slice(0, 300);
+  const gids = formData.getAll('guest_id').map(String).filter(isUuid).slice(0, 300);
+  const uids = formData.getAll('user_id').map(String).filter(isUuid).slice(0, 300);
   const back = (p) => url(`/admin/events/${e.slug}/travel`, { ...p, ...(opt && ['flight', 'hotel'].includes(opt.kind) ? { view: opt.kind } : {}) });
-  if (!opt || ids.length === 0) redirect(back({ error: 'Choose a flight or hotel and at least one guest.' }));
-  const people = await db.rows(
-    `select distinct u.id, u.full_name, u.email from registrations r join users u on u.id = r.user_id
-      where r.event_id = $1 and r.user_id = any($2::uuid[]) and r.status in ('confirmed','attended')`,
-    [e.id, ids]
-  );
+  if (!opt || gids.length + uids.length === 0) redirect(back({ error: 'Choose a flight or hotel and at least one guest or host.' }));
+  const people = [];
+  const seen = new Set();
+  for (const gid of gids) {
+    const g = await eventGuest(e.id, gid);
+    if (g && !seen.has(g.id)) { seen.add(g.id); people.push({ guest_id: g.id, user_id: g.user_id }); }
+  }
+  for (const uid of uids) {
+    const fd = new FormData(); fd.set('user_id', uid);
+    const p = await pickPerson(e.id, fd);
+    if (p && !(p.guest_id && seen.has(p.guest_id))) { if (p.guest_id) seen.add(p.guest_id); people.push({ guest_id: p.guest_id, user_id: p.user_id }); }
+  }
   const d = (x) => (x ? new Date(x).toISOString().slice(0, 10) : '');
   const isFlight = opt.kind === 'flight';
   const starts = isFlight ? (opt.on_date ? fromInput(`${d(opt.on_date)}T${opt.dep_time || '00:00'}`) : null) : (opt.check_in ? fromInput(`${d(opt.check_in)}T00:00`) : null);
@@ -81,8 +88,8 @@ export async function assignOption(formData) {
   await db.tx(async (t) => {
     for (const p of people) {
       await t.query(
-        `insert into travel_bookings (event_id, user_id, kind, provider, reference, details, starts_at, ends_at, status, option_id) values ($1,$2,$3,$4,$5,$6,$7,$8,'booked',$9)`,
-        [e.id, p.id, opt.kind, opt.name, isFlight ? opt.flight_no : '', details, starts, ends, opt.id]
+        `insert into travel_bookings (event_id, user_id, kind, provider, reference, details, starts_at, ends_at, status, option_id, guest_id) values ($1,$2,$3,$4,$5,$6,$7,$8,'booked',$9,$10)`,
+        [e.id, p.user_id, opt.kind, opt.name, isFlight ? opt.flight_no : '', details, starts, ends, opt.id, p.guest_id]
       );
     }
     await audit(t, user.id, 'travel.option_assigned', 'travel_option', opt.id, { guests: people.length });

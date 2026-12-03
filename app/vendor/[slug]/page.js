@@ -27,7 +27,7 @@ export default async function VendorEvent({ params, searchParams }) {
   const features = await eventFeatures(event.id);
   const [cabs, stays, mine] = await Promise.all([
     features.has('cab') ? db.rows('select full_name, phone, pickup_address, drop_address, cab_remarks from guests where event_id = $1 and needs_cab order by full_name', [event.id]) : [],
-    features.has('travel') ? db.rows(`select u.full_name, b.provider, b.details, b.starts_at, b.ends_at from travel_bookings b join users u on u.id = b.user_id where b.event_id = $1 and b.kind = 'hotel' and b.status <> 'cancelled' order by b.starts_at nulls last, u.full_name`, [event.id]) : [],
+    features.has('travel') ? db.rows(`select coalesce(g.full_name, u.full_name) as full_name, b.provider, b.details, b.starts_at, b.ends_at from travel_bookings b left join users u on u.id = b.user_id left join guests g on g.id = b.guest_id where b.event_id = $1 and b.kind = 'hotel' and b.status <> 'cancelled' order by b.starts_at nulls last, 1`, [event.id]) : [],
     db.rows('select * from cab_quotes where event_id = $1 and vendor_user_id = $2 order by created_at', [event.id, user.id]),
   ]);
 

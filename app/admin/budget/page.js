@@ -10,6 +10,7 @@ import { db } from '@/lib/db.js';
 import { redirect } from 'next/navigation';
 import { inr } from '@/lib/money.js';
 import { QUOTE_TABS, OTHER_TAB, tabOfCategory, tabByKey } from '@/lib/quotegroups.js';
+import { DateField } from '@/components/PlanControls.js';
 
 export const dynamic = 'force-dynamic';
 const day = (d) => (d ? new Date(d).toISOString().slice(0, 10) : '');
@@ -66,13 +67,6 @@ export default async function BudgetHome({ searchParams }) {
   const ret = new URLSearchParams({ tab: cur.key, ...(cat ? { cat } : {}), ...(q ? { q } : {}), ...(sort !== 'category' ? { sort } : {}), ...(live ? { show: 'live' } : {}) }).toString();
   const total = quotes.reduce((n, v) => n + Number(v.amount || 0), 0);
   const today = new Date().toISOString().slice(0, 10);
-  const stats = [
-    ['Quotes', quotes.length],
-    ['Vendors', new Set(quotes.map((v) => v.vendor.trim().toLowerCase())).size],
-    ['Expired', quotes.filter((v) => v.valid_until && day(v.valid_until) < today).length],
-    ['In use', quotes.filter((v) => v.used > 0).length],
-    ['Together', `₹${inr(total)}`],
-  ];
 
   return (
     <Dash active="budget">
@@ -84,10 +78,6 @@ export default async function BudgetHome({ searchParams }) {
           <Link key={t.key} href={`/admin/budget?tab=${t.key}`} className={`tab${t.key === cur.key ? ' act' : ''}`}>{t.label}{counts[t.key] ? <span className="muted small"> {counts[t.key]}</span> : null}</Link>
         ))}
       </nav>
-
-      <div className="statrow">
-        {stats.map(([l, n]) => <div key={l} className="mini"><b>{n}</b><span>{l}</span></div>)}
-      </div>
 
       <div className="card tight">
         <div className="toolbar"><b>{cur.label}</b><span className="muted small">{cur.blurb} {quotes.length} {quotes.length === 1 ? 'quote' : 'quotes'}{cat ? ` in ${cat}` : ''}{quotes.length ? ` · ₹${inr(total)} together` : ''}</span></div>
@@ -112,7 +102,7 @@ export default async function BudgetHome({ searchParams }) {
                 <td style={{ minWidth: 180 }}><input form={fid} name="description" defaultValue={v.description} disabled={ro} aria-label="What it covers" /></td>
                 <td className="num"><input form={fid} name="amount" inputMode="decimal" defaultValue={num(v.amount)} disabled={ro} style={{ textAlign: 'right', width: 110 }} aria-label="Amount" /></td>
                 <td><input form={fid} name="unit" defaultValue={v.unit} disabled={ro} placeholder="per day" style={{ width: 90 }} aria-label="Per" /></td>
-                <td><input form={fid} name="valid_until" type="date" defaultValue={day(v.valid_until)} disabled={ro} aria-label="Valid until" /></td>
+                <td><DateField form={fid} name="valid_until" defaultValue={day(v.valid_until)} text="Valid until" label="Valid until" disabled={ro} /></td>
                 <td><input form={fid} name="contact_name" defaultValue={v.contact_name} disabled={ro} aria-label="Contact name" /></td>
                 <td><input form={fid} name="contact_phone" defaultValue={v.contact_phone} disabled={ro} aria-label="Contact phone" /></td>
                 <td style={{ minWidth: 150 }}><input form={fid} name="notes" defaultValue={v.notes} disabled={ro} aria-label="Notes" /></td>

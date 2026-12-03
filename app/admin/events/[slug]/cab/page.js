@@ -5,6 +5,7 @@ import CabTools from '@/components/CabTools.js';
 import * as T from '@/app/actions/travel.js';
 import { db } from '@/lib/db.js';
 import { inr } from '@/lib/money.js';
+import { DateField } from '@/components/PlanControls.js';
 
 export const dynamic = 'force-dynamic';
 
@@ -79,7 +80,7 @@ export default async function CabTab({ params, searchParams }) {
                   <td className="num">{money('hours', 70)}</td><td className="num">{money('km', 78)}</td><td className="num">{money('price', 100)}</td>
                   <td className="num">{money('extra_hour_price', 84)}</td><td className="num">{money('extra_km_price', 84)}</td><td className="num">{money('toll_parking', 92)}</td><td className="num">{money('night_charge', 92)}</td>
                   <td><input form={fid} name="availability" defaultValue={q.availability} aria-label="Availability" style={{ minWidth: 110 }} /></td>
-                  <td><input form={fid} name="book_before" type="date" defaultValue={day(q.book_before)} aria-label="Book before" /></td>
+                  <td><DateField form={fid} name="book_before" defaultValue={day(q.book_before)} text="Book before" label="Book before" /></td>
                   <td style={{ minWidth: 150 }}><input form={fid} name="remarks" defaultValue={q.remarks} aria-label="Remarks" /></td>
                   <td className="sticky-act"><div className="stack">
                     <form id={fid} action={T.updateQuote}><Hid eventId={e.id} tab="cab" id={q.id} /><RowEdit /></form>

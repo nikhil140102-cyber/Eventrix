@@ -12,7 +12,7 @@ D=E+'/documents'
 pg=ad.get(D); T('Documents tab opens', pg.status_code==200, pg.status_code)
 t=pg.text.replace('<!-- -->','')
 T('has the Document drop-down, Link, Upload and Checked columns', all(x in t for x in ('<th>Document</th>','<th>Link</th>','<th>Upload</th>','Checked</th>')))
-ups=[x for x in ad.forms(D) if 'doc_type' in x[1] and 'registration_id' in x[1]]
+ups=[x for x in ad.forms(D) if 'doc_type' in x[1] and 'guest_id' in x[1]]
 T('one upload form per confirmed guest', len(ups)>=5, len(ups))
 k,fields,_=ups[0]
 png=b'\x89PNG\r\n\x1a\n'+b'\x00'*64
@@ -29,10 +29,10 @@ r=up(fields); T('team upload ok', 'PAN uploaded' in loc(r), loc(r))
 t=ad.get(D).text.replace('<!-- -->',''); T('shows with uploaded status and View link', 'id.png' in t and re.search(r'href="/documents/[0-9a-f-]{36}"',t) is not None)
 ids=re.findall(r'/documents/([0-9a-f-]{36})',t)
 d=ad.get('/documents/'+ids[0]); T('team can open it', d.status_code==200 and d.content.startswith(b'\x89PNG'), d.status_code)
-fields2=[x for x in ad.forms(D) if x[1].get('registration_id')==fields['registration_id'] and 'doc_type' in x[1]][0][1]
+fields2=[x for x in ad.forms(D) if x[1].get('guest_id')==fields['guest_id'] and 'doc_type' in x[1]][0][1]
 r=up(fields2,type='aadhaar',verified=True,name='aad.png'); T('upload and mark verified', 'verified' in loc(r), loc(r))
 t=ad.get(D).text.replace('<!-- -->',''); T('verified badge', 'aad.png' in t and 'verified' in t)
-r=up({**fields,'registration_id':'00000000-0000-0000-0000-000000000000'}); T('unknown guest refused', 'confirmed guests' in loc(r), loc(r))
+r=up({**fields,'guest_id':'00000000-0000-0000-0000-000000000000'}); T('unknown guest refused', 'Choose a guest' in loc(r), loc(r))
 # attendee cannot use the admin action
 fl={k:(None,''),**{a:(None,v) for a,v in fields.items()},'doc_type':(None,'pan'),'consent':(None,'on'),'file':('hack.png',png,'image/png')}
 r=at.s.post(B+D,files=fl,allow_redirects=False); T('attendee cannot post to the team upload', 'hack.png' not in ad.get(D).text and (r.status_code in (302,303,307,401,403,404) or 'forbidden' in loc(r)), r.status_code)

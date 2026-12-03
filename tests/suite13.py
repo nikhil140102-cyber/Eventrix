@@ -34,10 +34,10 @@ D='/admin/events/demo-summit-2027'
 
 # ---- modules in Setup
 sp=ad.get(D+'/setup').text
-T('Setup has the new module cards', all(x in sp for x in ['Hotel and flight options','Cab list and vendor quotes','Budget and expenses','Guest tickets and stay']))
+T('Setup has the new module cards', all(x in sp.replace('<!-- -->','') for x in ['>Cab<','>Flight<','>Hotel<','Budget and expenses']))
 T('Setup has separate Plan and Checklist cards', 'name="f_plan"' in sp and 'name="f_checklist"' in sp, [m for m in re.findall(r'name="(f_[a-z_]+)"',sp)])
 nav=ad.get(D).text; nav=nav[nav.index('class="tabs"'):nav.index('</nav>')]
-T('tab order: Plan, Checklist, ... Itinerary, Guest travel, Hotel & flights, Cab, Budget', (lambda xs: xs==sorted(xs) and min(xs)>0)([nav.find(x) for x in ['>Plan<','>Checklist<','>Itinerary<','>Guest travel<','>Hotel &amp; flights<','>Cab<','>Budget<']]), nav[:300])
+T('tab order: Plan, Checklist, ... Itinerary, Guest travel, Hotel & flights, Cab, Budget', (lambda xs: xs==sorted(xs) and min(xs)>0)([nav.find(x) for x in ['>Plan<','>Checklist<','>Itinerary<','>Budget<']]), nav[:300])
 
 # ---- a fresh evening event: modules default, tagged tasks hidden, then shown
 f=ad.find('/admin/events',['title','starts_at'])
@@ -51,10 +51,11 @@ T('progress counts visible tasks only', tot(pt)=='14', tot(pt))
 ov=ad.get('/admin/events').text
 T('events list agrees', re.search(r'<b[^>]*>0/14</b>',ov) is not None or '0/14' in ov)
 sfm=[x for x in ad.forms(M+'/setup') if any(k.startswith('f_') for k in x[1])][0]
-r=send(ad,M+'/setup',sfm,{'f_hotel_flight':'on','f_cab':'on'}); T('modules switched on', 'notice' in loc(r), loc(r))
+r=send(ad,M+'/setup',sfm,{'f_flight':'on','f_hotel':'on','f_cab':'on'}); T('modules switched on', 'notice' in loc(r), loc(r))
 pt=ad.get(M+'/plan').text
 T('their tasks appear', 'Compare hotel and flight options' in pt and 'Get cab quotes' in pt and tot(pt)=='17', tot(pt))
-T('Hotel and Cab tabs appear', '>Hotel &amp; flights<' in pt and '>Cab<' in pt)
+itp=ad.get(M+'/itinerary').text.replace('<!-- -->','')
+T('Hotel and Cab pages appear in the Itinerary menu', 'Flight &amp; hotel options' in itp and '>Cab<' in itp and '>Hotels<' in itp)
 
 # ---- hotel and flight options
 H=M+'/hotel'

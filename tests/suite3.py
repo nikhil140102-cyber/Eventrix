@@ -109,9 +109,9 @@ T('client cannot open admin', cl.get(setup).status_code in (302,307))
 # ---- 3. Itinerary + travel + what's next
 print('-- itinerary / travel')
 it=f'/admin/events/{slug}/itinerary'
-r=sa.post(it,['title','who','group_id','user_id'],{'type':'transfer','title':'Late test shuttle','starts_at':'2027-03-18T08:00','location':'Gate 2','notes':'n','who':'all'})
+r=sa.post(it,['title','who','group_id','guest_id'],{'type':'transfer','title':'Late test shuttle','starts_at':'2027-03-18T08:00','location':'Gate 2','notes':'n','who':'all'})
 T('itinerary item created', 'Late test shuttle' in sa.get(it).text)
-r=sa.post(it,['title','who','group_id','user_id'],{'type':'other','title':'Only for Group B','starts_at':'2027-03-18T08:30','who':'group'})  # no group => should refuse or be harmless
+r=sa.post(it,['title','who','group_id','guest_id'],{'type':'other','title':'Only for Group B','starts_at':'2027-03-18T08:30','who':'group'})  # no group => should refuse or be harmless
 pg=at.get(f'/portal/{slug}').text
 T('attendee sees itinerary', 'Airport pickup' in pg and 'Late test shuttle' in pg)
 T('attendee sees own flight', '6E 2145' in pg or 'IndiGo' in pg)

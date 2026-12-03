@@ -10,9 +10,20 @@ import { isUuid } from '@/lib/format.js';
 import { eventFeatures } from '@/lib/features.js';
 import { getSetting } from '@/lib/settings.js';
 import { DOC_LABEL, MAX_DOC_BYTES, purgeExpiredDocuments, seal, sniff } from '@/lib/docstore.js';
-import { backTo, eventById } from '@/lib/eventtools.js';
+import { backTo, eventById, eventGuest } from '@/lib/eventtools.js';
 
 // Every export here is callable from the browser, so each one checks its own permission.
+
+// The person a Documents row is about: someone on the Guests or Hosts list (guest_id), or, from older forms, a registration.
+async function docPerson(eventId, formData) {
+  const gid = str(formData, 'guest_id');
+  if (gid) { const g = await eventGuest(eventId, gid); return g ? { guest_id: g.id, registration_id: g.registration_id, user_id: g.user_id } : null; }
+  const rid = str(formData, 'registration_id');
+  const reg = isUuid(rid) ? await db.one('select id, user_id from registrations where id = $1 and event_id = $2', [rid, eventId]) : null;
+  if (!reg) return null;
+  const g = await db.one('select id from guests where event_id = $1 and registration_id = $2', [eventId, reg.id]);
+  return { guest_id: g ? g.id : null, registration_id: reg.id, user_id: reg.user_id };
+}
 
 /* ---------- The guest uploads and removes their own document ---------- */
 
@@ -38,14 +49,15 @@ export async function uploadDocument(formData) {
   const base = e.ends_at || e.starts_at || new Date();
   const deleteAfter = new Date(new Date(base).getTime() + days * 86400 * 1000);
   const safeName = String(file.name || `document.${kind.ext}`).replace(/[^\w.\- ]+/g, '_').slice(0, 80);
+  const myGuest = await db.one('select id from guests where event_id = $1 and registration_id = $2', [e.id, reg.id]);
   await db.query(
-    `insert into guest_documents (event_id, registration_id, user_id, doc_type, file_name, mime, size, blob, consented_at, delete_after)
-     values ($1,$2,$3,$4,$5,$6,$7,$8,now(),$9::timestamptz)
+    `insert into guest_documents (event_id, registration_id, user_id, doc_type, file_name, mime, size, blob, consented_at, delete_after, guest_id)
+     values ($1,$2,$3,$4,$5,$6,$7,$8,now(),$9::timestamptz,$10)
      on conflict (registration_id, doc_type) do update set
        file_name = excluded.file_name, mime = excluded.mime, size = excluded.size, blob = excluded.blob,
        status = 'uploaded', note = '', consented_at = now(), uploaded_at = now(), delete_after = excluded.delete_after,
        reviewed_by = null, reviewed_at = null`,
-    [e.id, reg.id, user.id, type, safeName, kind.mime, buf.length, seal(buf), deleteAfter.toISOString()]
+    [e.id, reg.id, user.id, type, safeName, kind.mime, buf.length, seal(buf), deleteAfter.toISOString(), myGuest ? myGuest.id : null]
   );
   await audit(db, user.id, 'document.uploaded', 'event', e.id, { type });
   redirect(back({ notice: `${DOC_LABEL[type]} uploaded. The team will check it before your hotel check-in.` }));
@@ -90,14 +102,13 @@ export async function setGuestChecked(formData) {
   const e = await eventById(str(formData, 'event_id'));
   const actor = await guard('document.review', e.id);
   const back = (p) => backTo(e, formData, p, 'documents');
-  const rid = str(formData, 'registration_id');
-  const reg = isUuid(rid) ? await db.one('select id from registrations where id = $1 and event_id = $2', [rid, e.id]) : null;
-  if (!reg) redirect(back({ error: 'Guest not found.' }));
+  const who = await docPerson(e.id, formData);
+  if (!who) redirect(back({ error: 'Guest not found.' }));
   const on = str(formData, 'checked') === '1';
   if (on) {
-    await db.query(`update guest_documents set status = 'verified', reviewed_by = $2, reviewed_at = now() where registration_id = $1 and event_id = $3`, [reg.id, actor.id, e.id]);
+    await db.query(`update guest_documents set status = 'verified', reviewed_by = $2, reviewed_at = now() where event_id = $3 and (guest_id = $1 or registration_id = $4)`, [who.guest_id, actor.id, e.id, who.registration_id]);
   } else {
-    await db.query(`update guest_documents set status = 'uploaded', reviewed_by = null, reviewed_at = null where registration_id = $1 and event_id = $2`, [reg.id, e.id]);
+    await db.query(`update guest_documents set status = 'uploaded', reviewed_by = null, reviewed_at = null where event_id = $2 and (guest_id = $1 or registration_id = $3)`, [who.guest_id, e.id, who.registration_id]);
   }
   await audit(db, actor.id, on ? 'document.verified' : 'document.unchecked', 'event', e.id);
   redirect(back({ notice: on ? 'Marked as checked.' : 'Check removed.' }));
@@ -109,9 +120,8 @@ export async function uploadDocumentForGuest(formData) {
   const actor = await guard('document.review', e.id);
   const back = (p) => backTo(e, formData, p, 'documents');
   if (!(await eventFeatures(e.id)).has('documents')) redirect('/forbidden');
-  const rid = str(formData, 'registration_id');
-  const reg = isUuid(rid) ? await db.one(`select id, user_id, status from registrations where id = $1 and event_id = $2`, [rid, e.id]) : null;
-  if (!reg || !['confirmed', 'attended'].includes(reg.status)) redirect(back({ error: 'Only confirmed guests can have documents uploaded.' }));
+  const who = await docPerson(e.id, formData);
+  if (!who) redirect(back({ error: 'Choose a guest or host to upload for.' }));
   const type = str(formData, 'doc_type');
   if (!DOC_LABEL[type]) redirect(back({ error: 'Please choose which document you are uploading.' }));
   if (formData.get('consent') !== 'on') redirect(back({ error: 'Please tick the box to confirm the guest agreed that we keep this document for the hotel check-in.' }));
@@ -126,14 +136,15 @@ export async function uploadDocumentForGuest(formData) {
   const deleteAfter = new Date(new Date(base).getTime() + days * 86400 * 1000);
   const safeName = String(file.name || `document.${kind.ext}`).replace(/[^\w.\- ]+/g, '_').slice(0, 80);
   const verified = formData.get('verified') === 'on';
+  const conflict = who.guest_id ? '(guest_id, doc_type)' : '(registration_id, doc_type)';
   await db.query(
-    `insert into guest_documents (event_id, registration_id, user_id, doc_type, file_name, mime, size, blob, consented_at, delete_after, status, reviewed_by, reviewed_at)
-     values ($1,$2,$3,$4,$5,$6,$7,$8,now(),$9::timestamptz,$10,$11,$12)
-     on conflict (registration_id, doc_type) do update set
+    `insert into guest_documents (event_id, registration_id, user_id, guest_id, doc_type, file_name, mime, size, blob, consented_at, delete_after, status, reviewed_by, reviewed_at)
+     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,now(),$10::timestamptz,$11,$12,$13)
+     on conflict ${conflict} do update set
        file_name = excluded.file_name, mime = excluded.mime, size = excluded.size, blob = excluded.blob,
        status = excluded.status, note = '', consented_at = now(), uploaded_at = now(), delete_after = excluded.delete_after,
        reviewed_by = excluded.reviewed_by, reviewed_at = excluded.reviewed_at`,
-    [e.id, reg.id, reg.user_id, type, safeName, kind.mime, buf.length, seal(buf), deleteAfter.toISOString(), verified ? 'verified' : 'uploaded', verified ? actor.id : null, verified ? new Date().toISOString() : null]
+    [e.id, who.registration_id, who.user_id, who.guest_id, type, safeName, kind.mime, buf.length, seal(buf), deleteAfter.toISOString(), verified ? 'verified' : 'uploaded', verified ? actor.id : null, verified ? new Date().toISOString() : null]
   );
   await audit(db, actor.id, 'document.uploaded', 'event', e.id, { type, by: 'team' });
   redirect(back({ notice: `${DOC_LABEL[type]} uploaded${verified ? ' and marked as verified' : ''}.` }));

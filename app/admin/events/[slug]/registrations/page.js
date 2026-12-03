@@ -10,7 +10,10 @@ import { db } from '@/lib/db.js';
 import { fmt } from '@/lib/format.js';
 
 export const dynamic = 'force-dynamic';
-const STATUSES = ['pending', 'confirmed', 'waitlisted', 'cancelled', 'attended', 'rejected'];
+// A registration is pending, waitlisted or confirmed. Confirming it also adds the person to the Guests tab. (Older rows that were cancelled,
+// rejected or marked attended keep that status and still show it, but it is no longer offered.)
+const STATUSES = ['pending', 'waitlisted', 'confirmed'];
+const ALL_STATUSES = ['pending', 'confirmed', 'waitlisted', 'cancelled', 'attended', 'rejected'];
 const PAGE = 50;
 
 export default async function RegistrationsTab({ params, searchParams }) {
@@ -33,7 +36,7 @@ export default async function RegistrationsTab({ params, searchParams }) {
   );
   const pendingCount = sums.pending;
   const q = String(sp.q || '').trim();
-  const status = STATUSES.includes(sp.status) ? sp.status : '';
+  const status = ALL_STATUSES.includes(sp.status) ? sp.status : '';
   const page = Math.max(1, Number(sp.page) || 1);
   const where = `r.event_id = $1 and ($2 = '' or r.status = $2) and ($3 = '' or u.full_name ilike $4 or u.email ilike $4 or u.company ilike $4)`;
   const args = [e.id, status, q, `%${q}%`];
@@ -78,7 +81,7 @@ export default async function RegistrationsTab({ params, searchParams }) {
                   <td className="small email-cell" title={r.email}>{r.email}<div className="muted xs">Last login: {r.last_login_at ? fmt(r.last_login_at) : 'never'}</div></td>
                   <td><input form={fid} name="company" defaultValue={r.company || ''} disabled={!manage} /></td>
                   <td><input form={fid} name="phone" defaultValue={r.phone || ''} disabled={!manage} /><input form={fid} type="hidden" name="job_title" value={r.job_title || ''} /></td>
-                  <td>{manage ? <select form={fid} name="status" defaultValue={r.status}>{STATUSES.map((s) => <option key={s}>{s}</option>)}</select> : <Badge>{r.status}</Badge>}</td>
+                  <td>{manage ? <select form={fid} name="status" defaultValue={r.status}>{(STATUSES.includes(r.status) ? STATUSES : [...STATUSES, r.status]).map((s) => <option key={s}>{s}</option>)}</select> : <Badge>{r.status}</Badge>}</td>
                   {groups.length ? <td>{manage ? <select form={fid} name="group_id" defaultValue={r.group_id || ''}><option value="">–</option>{groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select> : <span className="muted small">{groups.find((g) => g.id === r.group_id)?.name || '–'}</span>}</td> : null}
                                     <td className="sticky-act">
                     <div className="stack">

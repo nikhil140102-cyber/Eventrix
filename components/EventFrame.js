@@ -17,10 +17,7 @@ const TABS = [
   ['registrations', 'Registrations', null, 'registration.view'],
   ['guests', 'Guests', null, 'guest.view'],
   ['hosts', 'Hosts', null, 'guest.view'],
-  ['itinerary', 'Itinerary', 'itinerary', 'itinerary.manage'],
-  ['travel', 'Guest travel', 'travel', 'travel.manage'],
-  ['hotel', 'Hotel & flights', 'hotel_flight', 'travel.manage'],
-  ['cab', 'Cab', 'cab', 'travel.manage'],
+  ['itinerary', 'Itinerary', ['itinerary', 'cab', 'flight', 'hotel'], 'itinerary.manage'],
   ['budget', 'Budget', 'budget', 'budget.view'],
   ['documents', 'Documents', 'documents', 'document.review'],
   ['contacts', 'Contacts', 'support', 'contact.manage'],
@@ -28,6 +25,20 @@ const TABS = [
   ['feedback', 'Feedback', 'feedback', null],
   ['email', 'Email', null, 'email.send'],
 ];
+
+// Cab, Flight and Hotel live inside the Itinerary tab. Their pages keep their own addresses; this is the menu that joins them to it.
+// [key, label, module that must be on, path under the event]
+const ITINERARY_MENU = [
+  ['schedule', 'Schedule', 'itinerary', 'itinerary'],
+  ['cab', 'Cab', 'cab', 'travel?view=cab'],
+  ['flight', 'Flights', 'flight', 'travel?view=flight'],
+  ['hotel', 'Hotels', 'hotel', 'travel?view=hotel'],
+  ['options', 'Flight & hotel options', 'hotel_flight', 'hotel'],
+  ['cabs', 'Cab list & quotes', 'cab', 'cab'],
+];
+// Pages that are reached from that menu, and the modules that allow them.
+const SUB_PAGES = { travel: ['cab', 'flight', 'hotel'], hotel: ['hotel_flight'], cab: ['cab'] };
+const anyOn = (features, f) => (Array.isArray(f) ? f.some((x) => features.has(x)) : features.has(f));
 
 // Hidden fields every event form sends so the action knows the event and which tab to return to.
 export function Hid({ eventId, tab = '', id, extra = {} }) {
@@ -55,15 +66,22 @@ export async function loadAdminEvent(slug, need) {
 export default async function EventFrame({ event, tab = '', sp = {}, children }) {
   const features = await eventFeatures(event.id);
   const me = await getCurrentUser();
-  const perms = [...new Set(TABS.map((t) => t[3]).filter(Boolean))];
+  const perms = [...new Set([...TABS.map((t) => t[3]), 'travel.manage'].filter(Boolean))];
   const shown = new Set((await Promise.all(perms.map(async (p) => ((me && (await can(me.id, p, event.id))) ? p : null)))).filter(Boolean));
   const base = `/admin/events/${event.slug}`;
   // A module that is switched off for this event has no tab; opening its address sends you to Setup to turn it back on.
   const gate = TABS.find(([k]) => k === tab);
-  if (gate && gate[2] && !features.has(gate[2])) {
-    const f = FEATURES.find((x) => x.key === gate[2]);
+  if (gate && gate[2] && !anyOn(features, gate[2])) {
+    const f = FEATURES.find((x) => x.key === (Array.isArray(gate[2]) ? gate[2][0] : gate[2]));
     redirect(`${base}/setup?error=${encodeURIComponent(`${f ? f.label : gate[1]} is switched off for this event. Turn it on below to use the ${gate[1]} tab.`)}`);
   }
+  if (SUB_PAGES[tab] && !anyOn(features, SUB_PAGES[tab])) {
+    redirect(`${base}/setup?error=${encodeURIComponent('Cab, Flight and Hotel are switched off for this event. Turn on the one you need below to use it in the Itinerary tab.')}`);
+  }
+  const inItinerary = tab === 'itinerary' || Boolean(SUB_PAGES[tab]);
+  const menu = ITINERARY_MENU.filter(([, , f, path]) => features.has(f) && (path === 'itinerary' ? shown.has('itinerary.manage') : shown.has('travel.manage')));
+  const firstBooking = ['cab', 'flight', 'hotel'].find((k) => features.has(k)) || 'cab';
+  const activeMenu = tab === 'itinerary' ? 'schedule' : tab === 'travel' ? (['cab', 'flight', 'hotel'].includes(sp.view) ? sp.view : firstBooking) : tab === 'hotel' ? 'options' : tab === 'cab' ? 'cabs' : '';
   return (
     <Dash active={`event:${event.slug}`}>
       <PageHead
@@ -76,10 +94,15 @@ export default async function EventFrame({ event, tab = '', sp = {}, children })
         <Link className="btn secondary small" href={`/reception/${event.slug}`}>Reception desk</Link>
       </PageHead>
       <nav className="tabs">
-        {TABS.filter(([, , f, perm]) => (!f || features.has(f)) && (!perm || shown.has(perm))).map(([key, label]) => (
-          <Link key={key} href={key ? `${base}/${key}` : base} className={`tab${key === tab ? ' act' : ''}`}>{label}</Link>
+        {TABS.filter(([, , f, perm]) => (!f || anyOn(features, f)) && (!perm || shown.has(perm))).map(([key, label]) => (
+          <Link key={key} href={key ? `${base}/${key}` : base} className={`tab${key === tab || (key === 'itinerary' && inItinerary) ? ' act' : ''}`}>{label}</Link>
         ))}
       </nav>
+      {inItinerary && menu.length > 1 ? (
+        <nav className="subtabs" aria-label="Itinerary, cab, flight and hotel">
+          {menu.map(([key, label, , path]) => <Link key={key} href={`${base}/${path}`} className={`subtab${key === activeMenu ? ' act' : ''}`}>{label}</Link>)}
+        </nav>
+      ) : null}
       <Alert error={sp.error} notice={sp.notice} />
       {children}
     </Dash>

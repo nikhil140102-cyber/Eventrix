@@ -11,6 +11,7 @@ import { inr, rupees } from '@/lib/money.js';
 import { PAYMENT_MODES, budgetSummary, categoryPivot, paidBySummary } from '@/lib/budget.js';
 
 import { QUOTE_TABS, OTHER_TAB, tabOfCategory } from '@/lib/quotegroups.js';
+import { DateField } from '@/components/PlanControls.js';
 export const dynamic = 'force-dynamic';
 
 const day = (d) => (d ? new Date(d).toISOString().slice(0, 10) : '');
@@ -126,7 +127,7 @@ export default async function BudgetTab({ params, searchParams }) {
               const fid = `x-${x.id}`;
               return (
                 <tr key={x.id}>
-                  <td><input form={fid} name="spent_on" type="date" defaultValue={day(x.spent_on)} disabled={dis} aria-label="Date" /></td>
+                  <td><DateField form={fid} name="spent_on" defaultValue={day(x.spent_on)} text="Date" label="Date" disabled={dis} /></td>
                   <td><input form={fid} name="category" list="cats" defaultValue={x.category} disabled={dis} aria-label="Category" style={{ minWidth: 130 }} /></td>
                   <td><input form={fid} name="sub_category" defaultValue={x.sub_category} disabled={dis} aria-label="Sub-category" style={{ minWidth: 150 }} /></td>
                   <td className="num"><input form={fid} name="amount" inputMode="decimal" defaultValue={num(x.amount)} disabled={dis} aria-label="Amount" style={{ textAlign: 'right', width: 110 }} /></td>

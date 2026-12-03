@@ -30,6 +30,8 @@ const FEATURE_PATHS = {
   itinerary: <><circle cx="9" cy="9" r="6.3" /><path d="M9 5.2V9l2.6 1.6" /></>,
   travel: <path d="M15.5 3 2.5 8l4.6 2 2 4.6zM7.1 10 15.5 3" />,
   hotel_flight: <><path d="M2.5 14.5V5M2.5 11h13v3.5M2.5 8.5h6.5a2.5 2.5 0 0 1 2.5 2.5" /><circle cx="5.3" cy="7" r="1.1" /></>,
+  flight: <path d="M15.5 3 2.5 8l4.6 2 2 4.6zM7.1 10 15.5 3" />,
+  hotel: <><path d="M2.5 14.5V5M2.5 11h13v3.5M2.5 8.5h6.5a2.5 2.5 0 0 1 2.5 2.5" /><circle cx="5.3" cy="7" r="1.1" /></>,
   cab: <><path d="M3 11.5l1.4-4.2A1.5 1.5 0 0 1 5.8 6.3h6.4a1.5 1.5 0 0 1 1.4 1l1.4 4.2v2.3H3z" /><circle cx="5.8" cy="13.6" r="1.1" /><circle cx="12.2" cy="13.6" r="1.1" /><path d="M7.5 4h3" /></>,
   budget: <><rect x="2.5" y="4" width="13" height="10" rx="2" /><circle cx="9" cy="9" r="2.2" /><path d="M5 6.8v.01M13 11.2v.01" /></>,
   checklist: <><path d="M3 4.5l1.3 1.3L6.6 3.5M3 9.5l1.3 1.3L6.6 8.5M3 14.5l1.3 1.3 2.3-2.3" /><path d="M9.5 5h5.5M9.5 10h5.5M9.5 15h5.5" /></>,

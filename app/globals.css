@@ -616,7 +616,7 @@ button.tick.on { background: #2f9d62; border-color: #2f9d62; }
 .task input.dep-box:focus { width: 230px; }
 .datebox { position: relative; display: inline-flex; align-items: center; flex: none; }
 .datebox em { position: absolute; left: 10px; font-style: normal; font-size: 12px; font-weight: 600; color: var(--muted); pointer-events: none; }
-.datebox input[type=date], .task .datebox input[type=date], .stage-head .datebox input[type=date] { width: 168px; padding: .35rem .5rem .35rem 42px; border: 1px solid var(--line); background: #fff; font-size: 13px; }
+
 .datebox.on input[type=date] { color: var(--ink); } .datebox.late input[type=date] { color: var(--red); font-weight: 600; border-color: #e8b4b4; }
 @media (max-width: 760px) { .datebox, .datebox input[type=date], .task input.dep-box { width: 100%; flex: 1 1 100%; } }
 
@@ -667,3 +667,29 @@ table.quote-tbl td input, table.quote-tbl td select { min-width: 80px; }
 .pass { border: 1px solid var(--line); border-radius: 14px; padding: 14px; text-align: center; background: #fff; break-inside: avoid; }
 .pass svg { width: 190px; height: 190px; max-width: 100%; } .pass .pn { font-weight: 700; font-size: 1.1rem; } .pass .pe { font-size: .8rem; color: var(--muted, #666); }
 @media print { .pass-grid { grid-template-columns: repeat(3, 1fr); } .scan-card { display: none !important; } }
+/* Edit pop-up for table rows */
+.modal-back { position: fixed; inset: 0; background: rgba(20,18,40,.45); display: flex; align-items: center; justify-content: center; z-index: 1000; padding: 16px; }
+.modal { background: #fff; border-radius: 16px; width: min(760px, 100%); max-height: calc(100vh - 32px); overflow: auto; box-shadow: 0 24px 60px rgba(0,0,0,.3); padding: 18px 22px 20px; }
+.modal-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; font-size: 1.1rem; }
+.modal-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
+@media (max-width: 600px) { .modal-fields { grid-template-columns: 1fr; } }
+.modal-field label { display: block; font-size: .82rem; margin-bottom: 4px; } .modal-field input:not([type=checkbox]), .modal-field select, .modal-field textarea { width: 100%; }
+.modal-field.wide { grid-column: 1 / -1; } .modal-field.check { display: flex; align-items: center; gap: 8px; } .modal-field.check label { margin: 0; }
+.modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+
+/* Compact date box: label or date plus a calendar icon; the native input is an invisible overlay (visible again inside the edit pop-up). */
+.df { position: relative; display: inline-flex; align-items: center; gap: 6px; padding: .35rem .55rem; border: 1px solid var(--line); border-radius: 9px; background: #fff; font-size: 13px; white-space: nowrap; color: var(--muted); cursor: pointer; flex: none; min-width: 0; max-width: 100%; }
+.df svg { width: 15px; height: 15px; flex: none; color: var(--muted); }
+.df.on { color: var(--ink); } .df.late { color: var(--red); font-weight: 600; border-color: #e8b4b4; } .df:hover { border-color: var(--line2); }
+.df .df-input { position: absolute; inset: 0; width: 100% !important; height: 100%; min-width: 0 !important; opacity: 0; cursor: pointer; padding: 0 !important; border: 0 !important; margin: 0; }
+.df.off { cursor: default; }
+td .df { background: transparent; border-color: transparent; padding: .38rem .45rem; } td .df:hover { background: #fff; border-color: var(--line2); }
+.df-plan { min-width: 96px; justify-content: space-between; }
+.modal-field input.df-input { position: static; opacity: 1; width: 100%; height: auto; padding: .5rem .6rem; border: 1px solid var(--line); background: #fff; }
+
+.subtabs { display: flex; flex-wrap: wrap; gap: 6px; margin: -6px 0 14px; }
+.subtab { padding: .32rem .8rem; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--muted); font-size: 13px; font-weight: 600; }
+.subtab:hover { border-color: var(--line2); color: var(--ink); } .subtab.act { background: var(--brand-soft, #ebe9ff); color: var(--brand, #4a3fe0); border-color: transparent; }
+
+.modal-field label { color: var(--ink); text-transform: none; letter-spacing: 0; font-weight: 600; }
+.modal-field.check label { font-weight: 500; }

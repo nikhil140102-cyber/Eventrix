@@ -6,9 +6,12 @@ import * as S from '@/app/actions/setup.js';
 import * as T from '@/app/actions/travel.js';
 import { db } from '@/lib/db.js';
 import { toInput } from '@/lib/format.js';
+import { eventPeople, personLabel } from '@/lib/eventtools.js';
+import { eventFeatures } from '@/lib/features.js';
+import { DateField } from '@/components/PlanControls.js';
 
 export const dynamic = 'force-dynamic';
-const VIEWS = [['cab', 'Cab', 'Cabs'], ['flight', 'Flight', 'Flights'], ['hotel', 'Hotel', 'Hotels']];
+const ALL_VIEWS = [['cab', 'Cab', 'Cabs'], ['flight', 'Flight', 'Flights'], ['hotel', 'Hotel', 'Hotels']];
 const STATUS = ['booked', 'changed', 'delayed', 'cancelled'];
 
 const COPY = {
@@ -22,11 +25,13 @@ export default async function TravelTab({ params, searchParams }) {
   const sp = await searchParams;
   const { event: e } = await loadAdminEvent(slug, 'travel.manage');
   const [rows, guests, options] = await Promise.all([
-    db.rows(`select b.*, u.full_name, u.email from travel_bookings b join users u on u.id = b.user_id where b.event_id = $1 order by u.full_name, b.starts_at nulls last`, [e.id]),
-    db.rows(`select u.id, u.full_name, u.email from registrations r join users u on u.id = r.user_id where r.event_id = $1 and r.status in ('confirmed','attended') order by u.full_name limit 300`, [e.id]),
+    db.rows(`select b.*, coalesce(g.full_name, u.full_name) as full_name, coalesce(g.email, u.email) as email, g.side from travel_bookings b left join users u on u.id = b.user_id left join guests g on g.id = b.guest_id where b.event_id = $1 order by lower(coalesce(g.full_name, u.full_name)), b.starts_at nulls last`, [e.id]),
+    eventPeople(e.id),
     db.rows('select id, kind, leg, name, flight_no, on_date, check_in, chosen from travel_options where event_id = $1 order by kind desc, chosen desc, leg, position', [e.id]),
   ]);
-  const view = VIEWS.some(([k]) => k === sp.view) ? sp.view : 'cab';
+  const on = await eventFeatures(e.id);
+  const VIEWS = ALL_VIEWS.filter(([k]) => on.has(k)).length ? ALL_VIEWS.filter(([k]) => on.has(k)) : ALL_VIEWS; // none on: the frame sends you to Setup
+  const view = VIEWS.some(([k]) => k === sp.view) ? sp.view : VIEWS[0][0];
   const counts = Object.fromEntries(VIEWS.map(([k]) => [k, rows.filter((b) => b.kind === k).length]));
   const mine = rows.filter((b) => b.kind === view);
   const other = view === 'cab' ? rows.filter((b) => b.kind === 'other') : [];
@@ -38,7 +43,7 @@ export default async function TravelTab({ params, searchParams }) {
   const table = (list, kindOfRow) => (
     <table className="tbl-pad sticky-first travel-tbl">
       <thead><tr>
-        <th>Guest</th><th>{COPY[kindOfRow]?.provider || 'Provider'}</th><th>{COPY[kindOfRow]?.ref || 'Reference'}</th>
+        <th>Guest / host</th><th>{COPY[kindOfRow]?.provider || 'Provider'}</th><th>{COPY[kindOfRow]?.ref || 'Reference'}</th>
         {kindOfRow === 'cab' ? <><th>Pick up from</th><th>Drop at</th></> : null}
         <th>{COPY[kindOfRow]?.details || 'Details'}</th>
         <th>{COPY[kindOfRow]?.from || 'From'}</th><th>{COPY[kindOfRow]?.to || 'To'}</th>
@@ -51,13 +56,13 @@ export default async function TravelTab({ params, searchParams }) {
           const k = kindOfRow;
           return (
             <tr key={b.id}>
-              <td style={{ minWidth: 150 }}><b>{b.full_name || b.email}</b><div className="muted small">{b.email}</div></td>
+              <td style={{ minWidth: 150 }}><b>{b.full_name || b.email}</b>{b.side === 'host' ? <span className="muted small"> · host</span> : null}<div className="muted small">{b.email}</div></td>
               <td><input form={fid} type="hidden" name="kind" defaultValue={b.kind} /><input form={fid} name="provider" defaultValue={b.provider} placeholder={COPY[k]?.pPh || 'Provider'} /></td>
               <td><input form={fid} name="reference" defaultValue={b.reference} placeholder={COPY[k]?.rPh || 'Booking no.'} /></td>
               {k === 'cab' ? <><td><input form={fid} name="from_place" defaultValue={b.from_place} placeholder="Airport, hotel..." /></td><td><input form={fid} name="to_place" defaultValue={b.to_place} placeholder="Venue, hotel..." /></td></> : null}
               <td style={{ minWidth: 200 }}><input form={fid} name="details" defaultValue={b.details} placeholder={COPY[k]?.dPh || 'Details'} /></td>
-              <td><input form={fid} name="starts_at" type="datetime-local" defaultValue={toInput(b.starts_at)} /></td>
-              <td><input form={fid} name="ends_at" type="datetime-local" defaultValue={toInput(b.ends_at)} /></td>
+              <td><DateField form={fid} name="starts_at" defaultValue={toInput(b.starts_at)} text="From" label="From" type="datetime-local" /></td>
+              <td><DateField form={fid} name="ends_at" defaultValue={toInput(b.ends_at)} text="To" label="To" type="datetime-local" /></td>
               {k === 'cab' ? <>
                 <td><input form={fid} name="driver_name" defaultValue={b.driver_name} placeholder="Optional" /></td>
                 <td><input form={fid} name="driver_phone" defaultValue={b.driver_phone} placeholder="Optional" inputMode="tel" /></td>
@@ -109,7 +114,7 @@ export default async function TravelTab({ params, searchParams }) {
             {optsForView.map((o) => <option key={o.id} value={o.id}>{o.kind === 'flight' ? 'Flight' : 'Hotel'}: {o.name}{o.flight_no ? ` ${o.flight_no}` : ''}{o.leg ? ` (${o.leg})` : ''}{o.chosen ? ' - picked' : ''}</option>)}
           </select>
           <label>Guests</label>
-          <div className="pick-list">{guests.map((g) => <label key={g.id} className="tog-row"><input type="checkbox" name="user_id" value={g.id} /> {g.full_name || g.email}</label>)}</div>
+          <div className="pick-list">{guests.map((g) => <label key={g.id} className="tog-row"><input type="checkbox" name="guest_id" value={g.id} /> {personLabel(g)}</label>)}</div>
           <button>Add to the chosen guests</button>
         </form>
       ) : null}
@@ -118,7 +123,7 @@ export default async function TravelTab({ params, searchParams }) {
         <h2>Add a {label[1].toLowerCase()}</h2>
         <Hid eventId={e.id} tab="travel" extra={{ kind: view }} />
         <div className="form-grid">
-          <div><label htmlFor="b_guest">Guest</label><select id="b_guest" name="user_id" required defaultValue=""><option value="" disabled>Choose a guest</option>{guests.map((g) => <option key={g.id} value={g.id}>{g.full_name || g.email}</option>)}</select></div>
+          <div><label htmlFor="b_guest">Guest or host</label><select id="b_guest" name="guest_id" required defaultValue=""><option value="" disabled>Choose a guest or host</option>{guests.map((g) => <option key={g.id} value={g.id}>{personLabel(g)}</option>)}</select></div>
           <div><label htmlFor="b_provider">{c.provider}</label><input id="b_provider" name="provider" placeholder={c.pPh} /></div>
           <div><label htmlFor="b_ref">{c.ref}</label><input id="b_ref" name="reference" placeholder={c.rPh} /></div>
           <div><label htmlFor="b_status">Status</label><select id="b_status" name="status" defaultValue="booked">{STATUS.map((st) => <option key={st}>{st}</option>)}</select></div>

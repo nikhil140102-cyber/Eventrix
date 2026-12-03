@@ -6,7 +6,7 @@ import { db } from '@/lib/db.js';
 import { guard, str } from '@/lib/guard.js';
 import { audit } from '@/lib/audit.js';
 import { fromInput, isUuid } from '@/lib/format.js';
-import { backTo, eventById, groupOf, httpUrl, optNum, registeredUser } from '@/lib/eventtools.js';
+import { backTo, eventById, groupOf, httpUrl, optNum, pickPerson, registeredUser } from '@/lib/eventtools.js';
 import { FEATURES, KINDS, kindOtherFrom, presetFor, writeFeatures } from '@/lib/features.js';
 import { getOrg } from '@/lib/permissions.js';
 import { templateFromEvent } from '@/lib/templates.js';
@@ -184,19 +184,20 @@ export async function addItineraryItem(formData) {
   if (!title || !ITEM_TYPES.includes(type)) redirect(bk(e, formData, 'itinerary', { error: 'An item needs a title and a type.' }));
   const who = str(formData, 'who'); // all | group | guest
   let userId = null;
+  let guestId = null;
   let groupId = null;
   if (who === 'guest') {
-    const u = await registeredUser(e.id, str(formData, 'user_id'));
-    if (!u) redirect(bk(e, formData, 'itinerary', { error: 'Choose a registered guest for this item.' }));
-    userId = u.id;
+    const u = await pickPerson(e.id, formData);
+    if (!u) redirect(bk(e, formData, 'itinerary', { error: 'Choose a guest or host for this item.' }));
+    userId = u.user_id; guestId = u.guest_id;
   } else if (who === 'group') {
     const g = await groupOf(e.id, str(formData, 'group_id'));
     if (!g) redirect(bk(e, formData, 'itinerary', { error: 'Choose a group for this item (add groups on the Contacts tab).' }));
     groupId = g.id;
   }
   await db.query(
-    `insert into itinerary_items (event_id, user_id, group_id, type, title, starts_at, ends_at, location, notes) values ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
-    [e.id, userId, groupId, type, title, fromInput(str(formData, 'starts_at')), fromInput(str(formData, 'ends_at')), str(formData, 'location'), str(formData, 'notes')]
+    `insert into itinerary_items (event_id, user_id, group_id, type, title, starts_at, ends_at, location, notes, guest_id) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+    [e.id, userId, groupId, type, title, fromInput(str(formData, 'starts_at')), fromInput(str(formData, 'ends_at')), str(formData, 'location'), str(formData, 'notes'), guestId]
   );
   redirect(bk(e, formData, 'itinerary', { notice: 'Itinerary item added.' }));
 }
@@ -232,15 +233,15 @@ const BOOKING_STATUS = ['booked', 'changed', 'delayed', 'cancelled'];
 export async function addBooking(formData) {
   const e = await eventById(str(formData, 'event_id'));
   await guard('travel.manage', e.id);
-  const u = await registeredUser(e.id, str(formData, 'user_id'));
+  const u = await pickPerson(e.id, formData);
   const kind = str(formData, 'kind');
-  if (!u || !BOOKING_KINDS.includes(kind)) redirect(bk(e, formData, 'travel', { error: 'Choose a registered guest and the kind of booking.' }));
+  if (!u || !BOOKING_KINDS.includes(kind)) redirect(bk(e, formData, 'travel', { error: 'Choose a guest or host and the kind of booking.' }));
   const status = BOOKING_STATUS.includes(str(formData, 'status')) ? str(formData, 'status') : 'booked';
   await db.query(
-    `insert into travel_bookings (event_id, user_id, kind, provider, reference, details, starts_at, ends_at, status, from_place, to_place, driver_name, driver_phone, vehicle_no) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
-    [e.id, u.id, kind, str(formData, 'provider'), str(formData, 'reference'), str(formData, 'details'), fromInput(str(formData, 'starts_at')), fromInput(str(formData, 'ends_at')), status, ...cabVals(formData, kind)]
+    `insert into travel_bookings (event_id, user_id, kind, provider, reference, details, starts_at, ends_at, status, from_place, to_place, driver_name, driver_phone, vehicle_no, guest_id) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
+    [e.id, u.user_id, kind, str(formData, 'provider'), str(formData, 'reference'), str(formData, 'details'), fromInput(str(formData, 'starts_at')), fromInput(str(formData, 'ends_at')), status, ...cabVals(formData, kind), u.guest_id]
   );
-  redirect(bk(e, formData, 'travel', { notice: `${kind === 'cab' ? 'Cab' : kind === 'flight' ? 'Flight' : kind === 'hotel' ? 'Hotel' : 'Booking'} added for ${u.full_name || u.email}.`, view: kind }));
+  redirect(bk(e, formData, 'travel', { notice: `${kind === 'cab' ? 'Cab' : kind === 'flight' ? 'Flight' : kind === 'hotel' ? 'Hotel' : 'Booking'} added for ${u.name}.`, view: kind }));
 }
 
 export async function updateBooking(formData) {

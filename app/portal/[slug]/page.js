@@ -111,10 +111,15 @@ export default async function PortalEvent({ params, searchParams }) {
     );
   }
 
+  // The Guests/Hosts rows that are this person (items and bookings can be given to a row even when that person had no login then).
+  const myGuestIds = (await db.rows(
+    `select g.id from guests g left join registrations r on r.id = g.registration_id where g.event_id = $1 and (r.user_id = $2 or lower(btrim(g.email)) = lower($3))`,
+    [event.event_id, user.id, user.email || '']
+  )).map((x) => x.id);
   const items = features.has('itinerary')
     ? await db.rows(
-        `select * from itinerary_items where event_id = $1 and (user_id = $2 or (user_id is null and (group_id is null or group_id = $3))) order by starts_at nulls last, created_at`,
-        [event.event_id, user.id, groupId]
+        `select * from itinerary_items where event_id = $1 and (user_id = $2 or guest_id = any($4::uuid[]) or (user_id is null and guest_id is null and (group_id is null or group_id = $3))) order by starts_at nulls last, created_at`,
+        [event.event_id, user.id, groupId, myGuestIds]
       )
     : [];
   const passGuest = confirmed
@@ -124,7 +129,7 @@ export default async function PortalEvent({ params, searchParams }) {
         [event.event_id, user.id, user.email || '']
       )
     : null;
-  const bookings = features.has('travel') ? await db.rows('select * from travel_bookings where event_id = $1 and user_id = $2 order by starts_at nulls last', [event.event_id, user.id]) : [];
+  const bookings = features.has('travel') ? await db.rows('select * from travel_bookings where event_id = $1 and (user_id = $2 or guest_id = any($3::uuid[])) order by starts_at nulls last', [event.event_id, user.id, myGuestIds]) : [];
   // Cab, flight and hotel bookings sit in the itinerary as cards between the other items.
   const inItinerary = features.has('itinerary');
   const timeline = [
@@ -140,7 +145,7 @@ export default async function PortalEvent({ params, searchParams }) {
     if (last && last.label === label) last.rows.push(x);
     else days.push({ label, rows: [x] });
   }
-  const docs = features.has('documents') && confirmed ? await db.rows('select id, doc_type, file_name, status, note, delete_after from guest_documents where event_id = $1 and user_id = $2 order by uploaded_at', [event.event_id, user.id]) : [];
+  const docs = features.has('documents') && confirmed ? await db.rows('select id, doc_type, file_name, status, note, delete_after from guest_documents where event_id = $1 and (user_id = $2 or guest_id = any($3::uuid[])) order by uploaded_at', [event.event_id, user.id, myGuestIds]) : [];
   const extras = await db.rows('select * from event_extras where event_id = $1 and (user_id is null or user_id = $2) order by position', [event.event_id, user.id]);
   const guests = features.has('guest_list') ? await db.rows('select name, company, kind from v_guest_list where event_id = $1 order by name', [event.event_id]) : [];
   const polls = confirmed && features.has('polls')
