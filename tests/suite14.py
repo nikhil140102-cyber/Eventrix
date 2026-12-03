@@ -346,7 +346,7 @@ T('checklist: no stage order box, depends-on link or Group / Shown when lines', 
 tf=[f for f in ad.forms(D+'/checklist?phase=post') if f[1].get('title')=='Send thanks' and f[1].get('id')]
 T('checklist: hidden values still ride along (group, module, depends on)', bool(tf) and all(k in tf[0][1] for k in ('grp','module','depends_on')), tf[0][1].keys() if tf else 'no task form')
 pk=ad.get(D+'/plan').text
-T('plan keeps its stage list and order box; Group / Shown when are hidden', 'class="steps"' in pk and 'aria-label="Order"' in pk and 'Shown when' not in pk and 'aria-label="Group"' not in pk, '')
+T('plan keeps its stage list (stage priority, date and order hidden); Group / Shown when are hidden', 'class="steps"' in pk and 'Shown when' not in pk and 'aria-label="Group"' not in pk, '')
 T('plan: Dependency is a text box with a label (no link symbol)', 'placeholder="Dependency"' in pk and 'class="df' in pk and 'aria-label="Dependency"' in pk, '')
 pt=[f for f in ad.forms(D+'/plan') if f[1].get('title') and f[1].get('id') and 'status' in f[1]]
 T('plan: hidden group / module still posted with the task', bool(pt) and all(k in pt[0][1] for k in ('grp','module','depends_on','due_on')), pt[0][1].keys() if pt else 'no task form')

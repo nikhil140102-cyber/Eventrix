@@ -108,9 +108,10 @@ export default async function PlanBoard({ params, searchParams, mode = 'plan' })
                     <input form={fid} name="name" defaultValue={s.name} className="stage-name" aria-label="Stage name" />
                     <input form={fid} name="description" defaultValue={s.description} placeholder="What this stage is for" aria-label="Description" />
                   </div>
-                  <IconSelect kind="prio" form={fid} name="priority" defaultValue={s.priority} options={PRIORITIES} label="Priority" />
-                  <DateSelect form={fid} name="due_on" defaultValue={day(s.due_on)} label="Stage due date" />
-                  {isList ? <input form={fid} name="position" type="hidden" defaultValue={s.position} /> : <input form={fid} name="position" type="number" defaultValue={s.position} aria-label="Order" className="w-num" title="Order" />}
+                  {/* Priority, stage due date and order are kept (hidden) so saving a stage never changes them. */}
+                  <input form={fid} name="priority" type="hidden" defaultValue={s.priority} />
+                  <input form={fid} name="due_on" type="hidden" defaultValue={day(s.due_on)} />
+                  <input form={fid} name="position" type="hidden" defaultValue={s.position} />
                   <form id={fid} action={A.updateStage}><Hid eventId={e.id} tab={tabVal} id={s.id} /><button className="small ib" aria-label="Save stage" title="Save stage"><Save /></button></form>
                   <form action={A.deleteStage}><Hid eventId={e.id} tab={tabVal} id={s.id} /><button className="small danger ib" aria-label="Remove stage" title="Remove stage" data-confirm="The stage and every task inside it are deleted." data-confirm-label="Remove stage"><Trash /></button></form>
                 </div>

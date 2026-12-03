@@ -242,5 +242,6 @@ Vercel limits: a request body can be about 4.5 MB, so uploads and imports are ca
 - Guests and hosts appear together (hosts marked "host") when you pick a person for a cab, flight or hotel booking, an Itinerary item, and in the Documents list. Hosts' bookings, itinerary items and documents are kept against the host; if they also have a login they see them in their portal.
 - Registrations now have three statuses: pending, waitlisted, confirmed. Confirming a registration adds the person to Guests (as before). Older cancelled/rejected/attended rows keep their status.
 - Cab, Flight and Hotel are now part of the Itinerary tab. One menu: Schedule, Cab, Flights, Hotels, Flight & hotel options, Cab list & quotes. In Setup the three separate modules are replaced by three switches: Cab, Flight, Hotel (events that had Guest tickets / Hotel and flights switched on get Flight and Hotel on).
+- Plan and Checklist stage cards: the priority flag, stage due date and order box are hidden (their values are kept, so saving a stage changes nothing else). The Edit pop-up's tick box (Needs a cab) is aligned and readable.
 - Database: migrations 015 (bookings, itinerary items and documents can belong to any guest or host) and 016 (the three switches) run by themselves when the app starts.
 

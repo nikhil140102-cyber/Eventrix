@@ -26,8 +26,8 @@ pg=ad.get('/admin/events').text
 T('no template picker on New event', 'name="template_id"' not in pg and 'Start from' not in pg and 'Saved templates' not in pg)
 r=mk('Excel Event'); T('event created with the standard plan', '/admin/events/excel-event/plan' in loc(r), loc(r))
 pl=ad.get('/admin/events/excel-event/plan').text
-T('plan has stages and tasks', len(re.findall(r'aria-label="Stage due date"',pl))>=1 and len(re.findall(r'name="status"',pl))>=1, (len(re.findall(r'aria-label="Stage due date"',pl)),len(re.findall(r'name="status"',pl))))
-T('priority + status selects', 'Priority 1' in pl and 'Work in progress' in pl and 'Not required' in pl)
+T('plan has stages and tasks', len(re.findall(r'aria-label="Stage name"',pl))>=1 and len(re.findall(r'name="status"',pl))>=1, (len(re.findall(r'aria-label="Stage name"',pl)),len(re.findall(r'name="status"',pl))))
+T('status selects; stage priority, due date and order are hidden but still posted', 'aria-label="Stage due date"' not in pl and 'aria-label="Order"' not in pl and 'name="priority"' in pl and 'Work in progress' in pl and 'Not required' in pl)
 T('plan tab has no before / event day / after stages', 'Before the event' not in pl and 'After the event' not in pl)
 T('plan tab has no Save as template', 'Save this plan as a template' not in pl and 'save-template' not in pl)
 T('light event has no Checklist tab (feature off)', ad.get('/admin/events/excel-event/checklist').status_code in (302,307,404))

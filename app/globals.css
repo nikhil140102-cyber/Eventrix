@@ -674,7 +674,7 @@ table.quote-tbl td input, table.quote-tbl td select { min-width: 80px; }
 .modal-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
 @media (max-width: 600px) { .modal-fields { grid-template-columns: 1fr; } }
 .modal-field label { display: block; font-size: .82rem; margin-bottom: 4px; } .modal-field input:not([type=checkbox]), .modal-field select, .modal-field textarea { width: 100%; }
-.modal-field.wide { grid-column: 1 / -1; } .modal-field.check { display: flex; align-items: center; gap: 8px; } .modal-field.check label { margin: 0; }
+.modal-field.wide { grid-column: 1 / -1; } .modal-field.tick { display: flex; align-items: center; gap: 8px; } .modal-field.tick label { margin: 0; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
 
 /* Compact date box: label or date plus a calendar icon; the native input is an invisible overlay (visible again inside the edit pop-up). */
@@ -692,4 +692,9 @@ td .df { background: transparent; border-color: transparent; padding: .38rem .45
 .subtab:hover { border-color: var(--line2); color: var(--ink); } .subtab.act { background: var(--brand-soft, #ebe9ff); color: var(--brand, #4a3fe0); border-color: transparent; }
 
 .modal-field label { color: var(--ink); text-transform: none; letter-spacing: 0; font-weight: 600; }
-.modal-field.check label { font-weight: 500; }
+.modal-field.tick label { font-weight: 500; }
+
+/* Edit pop-up tick box: a plain box with its name beside it, level with the neighbouring inputs. */
+.modal-field.tick { display: flex; align-items: center; gap: 10px; align-self: end; min-height: 42px; }
+.modal-field.tick input[type=checkbox] { appearance: auto; -webkit-appearance: checkbox; flex: none; width: 18px !important; height: 18px; margin: 0; padding: 0; border: 0; box-shadow: none; background: none; accent-color: var(--accent, #4a3fe0); cursor: pointer; }
+.modal-field.tick label { flex: 0 1 auto; margin: 0; white-space: nowrap; cursor: pointer; font-weight: 600; }

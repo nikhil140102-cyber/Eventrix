@@ -60,7 +60,7 @@ export default function RowEdit({ row = 'tr' }) {
       else copy.value = orig.value;
       const wrap = document.createElement('div'); wrap.className = `modal-field${copy.tagName === 'TEXTAREA' || /details|notes|address|description/i.test(`${text} ${orig.name}`) ? ' wide' : ''}`;
       const lab = document.createElement('label'); lab.htmlFor = copy.id; lab.textContent = copy.type === 'checkbox' && orig.getAttribute('aria-label') ? orig.getAttribute('aria-label') : text;
-      if (copy.type === 'checkbox') { wrap.className += ' check'; wrap.appendChild(copy); wrap.appendChild(lab); } else { wrap.appendChild(lab); wrap.appendChild(copy); }
+      if (copy.type === 'checkbox') { wrap.className += ' tick'; wrap.appendChild(copy); wrap.appendChild(lab); } else { wrap.appendChild(lab); wrap.appendChild(copy); }
       box.appendChild(wrap);
     });
     const firstField = box.querySelector('input:not([type=checkbox]), select, textarea'); if (firstField) firstField.focus();
