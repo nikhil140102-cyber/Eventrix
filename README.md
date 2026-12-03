@@ -260,3 +260,6 @@ Vercel limits: a request body can be about 4.5 MB, so uploads and imports are ca
 - Reception desk, edit the list during check-in: every row has a pencil to change the name, company, designation, type (guest or host) and arrival (expected, arrived, not attending), and "Add a walk-in" adds someone who is not on the list (optionally marked arrived at once). Only people with the new permission "Reception desk: edit the list during check-in" can do this: Super Admin, Owner, Admin, Event manager and the Reception desk role. Staff can still mark arrivals and scan passes but see no edit buttons, and the server refuses their edits. Roles & access shows the permission, so it can be given to other roles.
 - QR check-in is unchanged: scanning a pass (camera or handheld scanner) checks the person in straight away and shows "Checked in" on the desk.
 - Database: migration 017 gives the new permission to those roles when the app starts.
+
+## Update 24 (patch 22)
+- QR check-in is one pass at a time: the first pass read closes the camera and opens a pop-up with the person's name and "Checked in" (or why the pass was refused, or "already arrived"). Press Done, then Start camera for the next pass. Several passes in front of the camera no longer check in several people at once. The same pop-up appears for a handheld scanner or a typed code.

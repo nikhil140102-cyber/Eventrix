@@ -719,3 +719,4 @@ td .df { background: transparent; border-color: transparent; padding: .38rem .45
 .modal .modal-field input:not([type=checkbox]):not([type=hidden]):focus, .modal .modal-field select:focus, .modal .modal-field textarea:focus { border-color: var(--accent); }
 .modal .modal-field input.df-input { border: 1px solid var(--line2); }
 .card.tight table.entry-tbl { width: 100%; min-width: 0; }
+.scan-pop { width: min(440px, 100%); } .scan-pop .scan-result { text-align: center; padding: 22px 18px; } .scan-pop .modal-actions { justify-content: center; }
