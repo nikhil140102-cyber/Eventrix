@@ -82,7 +82,7 @@ export default async function PlanBoard({ params, searchParams, mode = 'plan' })
               {hidden ? <div className="muted small" style={{ marginTop: 6 }}>{hidden} {hidden === 1 ? 'task is' : 'tasks are'} hidden because {hidden === 1 ? 'its module is' : 'their modules are'} switched off in Setup.</div> : null}
               <div className="legend muted small">{TASK_STATUS.map(([k, label]) => <span key={k} className={`st-${k}`}><StatusIcon value={k} size={14} />{label}</span>)}</div>
             </div>
-            <ol className="steps">
+            {!isList ? <ol className="steps">
               {stages.map((s, i) => {
                 const ts = byStage(s.id);
                 const d = ts.filter((t) => t.done).length;
@@ -95,7 +95,7 @@ export default async function PlanBoard({ params, searchParams, mode = 'plan' })
                   </li>
                 );
               })}
-            </ol>
+            </ol> : null}
           </div>
 
           {stages.length === 0 ? <div className="card empty">Nothing in this part of the checklist yet. Add a section below.</div> : null}
@@ -113,7 +113,7 @@ export default async function PlanBoard({ params, searchParams, mode = 'plan' })
                   </div>
                   <IconSelect kind="prio" form={fid} name="priority" defaultValue={s.priority} options={PRIORITIES} label="Priority" />
                   <DateSelect form={fid} name="due_on" defaultValue={day(s.due_on)} label="Stage due date" />
-                  <input form={fid} name="position" type="number" defaultValue={s.position} aria-label="Order" className="w-num" title="Order" />
+                  {isList ? <input form={fid} name="position" type="hidden" defaultValue={s.position} /> : <input form={fid} name="position" type="number" defaultValue={s.position} aria-label="Order" className="w-num" title="Order" />}
                   <form id={fid} action={A.updateStage}><Hid eventId={e.id} tab={tabVal} id={s.id} /><button className="small ib" aria-label="Save stage" title="Save stage"><Save /></button></form>
                   <form action={A.deleteStage}><Hid eventId={e.id} tab={tabVal} id={s.id} /><button className="small danger ib" aria-label="Remove stage" title="Remove stage" data-confirm="The stage and every task inside it are deleted." data-confirm-label="Remove stage"><Trash /></button></form>
                 </div>
@@ -127,15 +127,22 @@ export default async function PlanBoard({ params, searchParams, mode = 'plan' })
                       <form action={A.toggleTask}><Hid eventId={e.id} tab={tabVal} id={t.id} /><button className={`check${t.done ? ' on' : ''}`} aria-label={t.done ? 'Mark as not done' : 'Mark as done'}>{t.done ? '✓' : ''}</button></form>
                       <input form={tf} name="title" defaultValue={t.title} className="task-title" aria-label="Task" />
                       <IconSelect kind="status" form={tf} name="status" defaultValue={t.status} options={TASK_STATUS} label="Status" />
-                      <span className="dep" title={t.depends_on ? `Depends on: ${t.depends_on}` : 'Depends on (client, vendor...)'}><LinkIcon /><input form={tf} name="depends_on" defaultValue={t.depends_on} aria-label="Depends on" className="task-dep" /></span>
+                      {isList ? <input form={tf} name="depends_on" type="hidden" defaultValue={t.depends_on} /> : <span className="dep" title={t.depends_on ? `Depends on: ${t.depends_on}` : 'Depends on (client, vendor...)'}><LinkIcon /><input form={tf} name="depends_on" defaultValue={t.depends_on} aria-label="Depends on" className="task-dep" /></span>}
                       <span className="dep who-in" title="Managed by (a person or a team)"><Person /><input form={tf} name="owner" defaultValue={t.owner} aria-label="Managed by" placeholder="Managed by" className="task-dep" /></span>
                       <DateSelect form={tf} name="due_on" defaultValue={day(t.due_on)} late={!!late} />
                       <form id={tf} action={A.updateTask}><Hid eventId={e.id} tab={tabVal} id={t.id} /><button className="small secondary ib" aria-label="Save task" title="Save task"><Save /></button></form>
                       <form action={A.deleteTask}><Hid eventId={e.id} tab={tabVal} id={t.id} /><button className="small danger ib" aria-label="Remove task" title="Remove task"><Trash /></button></form>
-                      <div className="task-meta">
-                        <label>Group<input form={tf} name="grp" defaultValue={t.grp} placeholder="e.g. Registration" aria-label="Group" /></label>
-                        <label>Shown when<select form={tf} name="module" defaultValue={t.module} aria-label="Shown when module is on"><option value="">Always</option>{moduleChoices.map((f) => <option key={f.key} value={f.key}>{f.label} is on</option>)}</select></label>
-                      </div>
+                      {isList ? (
+                        <>
+                          <input form={tf} name="grp" type="hidden" defaultValue={t.grp} />
+                          <input form={tf} name="module" type="hidden" defaultValue={t.module} />
+                        </>
+                      ) : (
+                        <div className="task-meta">
+                          <label>Group<input form={tf} name="grp" defaultValue={t.grp} placeholder="e.g. Registration" aria-label="Group" /></label>
+                          <label>Shown when<select form={tf} name="module" defaultValue={t.module} aria-label="Shown when module is on"><option value="">Always</option>{moduleChoices.map((f) => <option key={f.key} value={f.key}>{f.label} is on</option>)}</select></label>
+                        </div>
+                      )}
                     </div>
                   );
                 })}
@@ -144,14 +151,16 @@ export default async function PlanBoard({ params, searchParams, mode = 'plan' })
                   <Hid eventId={e.id} tab={tabVal} extra={{ stage_id: s.id }} />
                   <span className="check ghost">+</span>
                   <input name="title" placeholder="Add a task" aria-label="New task" required className="task-title" />
-                  <span className="dep" title="Depends on (client, vendor...)"><LinkIcon /><input name="depends_on" aria-label="Depends on" className="task-dep" /></span>
+                  {isList ? null : <span className="dep" title="Depends on (client, vendor...)"><LinkIcon /><input name="depends_on" aria-label="Depends on" className="task-dep" /></span>}
                   <span className="dep who-in" title="Managed by (a person or a team)"><Person /><input name="owner" aria-label="Managed by" placeholder="Managed by" className="task-dep" /></span>
                   <DateSelect name="due_on" defaultValue="" />
                   <button className="small ib" aria-label="Add task" title="Add task"><Plus /></button>
-                  <div className="task-meta">
-                    <label>Group<input name="grp" placeholder="e.g. Registration" aria-label="Group" /></label>
-                    <label>Shown when<select name="module" defaultValue="" aria-label="Shown when module is on"><option value="">Always</option>{moduleChoices.map((f) => <option key={f.key} value={f.key}>{f.label} is on</option>)}</select></label>
-                  </div>
+                  {isList ? null : (
+                    <div className="task-meta">
+                      <label>Group<input name="grp" placeholder="e.g. Registration" aria-label="Group" /></label>
+                      <label>Shown when<select name="module" defaultValue="" aria-label="Shown when module is on"><option value="">Always</option>{moduleChoices.map((f) => <option key={f.key} value={f.key}>{f.label} is on</option>)}</select></label>
+                    </div>
+                  )}
                 </form>
               </section>
             );

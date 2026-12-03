@@ -187,12 +187,19 @@ if aslug:
     # second registration -> reject
     pub2=C()
     r=pub2.post(f'/e/{aslug}',['email','full_name'],{'email':'guest.reject@x.test','full_name':'Reject Ray','password':'Guest@12345','confirm':'Guest@12345'})
-    rows=[x for x in sa.forms(f'/admin/events/{aslug}/registrations') if x[1].get('decision')=='reject']
-    # pick the one for Reject Ray: find by id presence in page
-    rg=sa.get(f'/admin/events/{aslug}/registrations').text
-    for k,fields,body in rows:
-        pass
-    T('reject buttons exist', bool(rows))
+    rr=[x for x in sa.forms(f'/admin/events/{aslug}/registrations') if x[1].get('id') and x[1].get('tab')=='registrations' and 'decision' not in x[1]]
+    rejf=None
+    for x in rr:
+        if 'Reject Ray' in sa.get(f'/admin/events/{aslug}/registrations').text and x[1].get('full_name')=='Reject Ray': rejf=x
+    T('no separate reject button', not [x for x in sa.forms(f'/admin/events/{aslug}/registrations') if x[1].get('decision')=='reject'])
+    if rejf is None:
+        rejf=[x for x in sa.forms(f'/admin/events/{aslug}/registrations') if x[1].get('id') and 'full_name' in x[1] and x[1].get('full_name','').startswith('Reject')]
+        rejf=rejf[0] if rejf else None
+    mb_r=requests.get(B+'/dev/mailbox').text
+    if rejf:
+        rj=sa.s.post(B+f'/admin/events/{aslug}/registrations',files={rejf[0]:(None,''),**{k:(None,str(v)) for k,v in {**rejf[1],'status':'rejected'}.items()}},allow_redirects=False)
+        T('rejecting from the Status drop-down tells them by email', 'Rejected' in sa.loc(rj) and len(requests.get(B+'/dev/mailbox').text)>len(mb_r), sa.loc(rj))
+    else: T('reject row found', False)
     # staff cannot approve
     T('staff cannot see approvals', all(x[1].get('decision') is None for x in st.forms(f'/admin/events/{aslug}/registrations')) if st.get(f'/admin/events/{aslug}/registrations').status_code==200 else True)
 

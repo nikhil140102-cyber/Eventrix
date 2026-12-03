@@ -61,7 +61,7 @@ export default async function SetupTab({ params, searchParams }) {
       </form>
 
       {canTemplate ? (
-        <form action={S.saveAsTemplate} className="card">
+        <form action={S.saveAsTemplate} className="card folded">
           <h2>Save as a template</h2>
           <p className="muted small">Keep this event&apos;s setup to start future events from it: the type, how it is held, capacity, description, the features above, guest settings and the whole plan (its dates are kept as days before or after the start). The title, dates, venue, online link, guests and registrations are not saved. Saving under a name that already exists replaces that template.</p>
           <Hid eventId={e.id} tab="setup" />
@@ -126,7 +126,7 @@ export default async function SetupTab({ params, searchParams }) {
         <p className="muted small" style={{ marginTop: 10 }}>Keep the key private: anyone with it can add registrations to this event. A Super Admin can switch this off for the whole platform.</p>
       </div>
 
-      <div className={extras.length === 0 ? 'card tight folded' : 'card tight'}>
+      <div className="card tight folded">
         <div className="toolbar"><b>Others</b><span className="muted small">Extras that do not fit a standard section, for example driver or pickup details. Leave the guest empty to show it to everyone.</span></div>
         <table className="tbl-pad sticky-first wide-tbl">
           <thead><tr><th>Title</th><th>Details</th><th>For</th><th className="sticky-act">Actions</th></tr></thead>

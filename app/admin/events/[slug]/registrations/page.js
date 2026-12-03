@@ -3,8 +3,7 @@ import Act from '@/components/Act.js';
 import EventFrame, { Hid, loadAdminEvent } from '@/components/EventFrame.js';
 import { Badge } from '@/components/ui.js';
 import * as A from '@/app/actions/admin.js';
-import { approveAllPending, decideRegistration } from '@/app/actions/approvals.js';
-import { toggleCheckIn } from '@/app/actions/staff.js';
+import { approveAllPending } from '@/app/actions/approvals.js';
 import { can } from '@/lib/permissions.js';
 import { db } from '@/lib/db.js';
 import { fmt } from '@/lib/format.js';
@@ -17,7 +16,7 @@ export default async function RegistrationsTab({ params, searchParams }) {
   const { slug } = await params;
   const sp = await searchParams;
   const { event: e, user } = await loadAdminEvent(slug, 'registration.view');
-  const [manage, exportCsv, , checkin, approve] = await Promise.all(
+  const [manage, exportCsv, , , approve] = await Promise.all(
     ['registration.manage', 'registration.export', 'registration.resend_login', 'registration.checkin', 'registration.approve'].map((p) => can(user.id, p, e.id))
   );
   const groups = await db.rows('select id, name from event_groups where event_id = $1 order by position, created_at', [e.id]);
@@ -53,7 +52,7 @@ export default async function RegistrationsTab({ params, searchParams }) {
           {exportCsv ? <Link className="btn secondary small" href={`${here.replace('/registrations', '')}/export`}>Download CSV</Link> : null}
         </form>
         <table className="tbl-pad fit sticky-first wide-tbl">
-          <thead><tr><th>Name</th><th>Email</th><th>Company</th><th>Phone</th><th>Status</th>{groups.length ? <th>Group</th> : null}<th>Check-in</th><th className="sticky-act">Actions</th></tr></thead>
+          <thead><tr><th>Name</th><th>Email</th><th>Company</th><th>Phone</th><th>Status</th>{groups.length ? <th>Group</th> : null}<th className="sticky-act">Actions</th></tr></thead>
           <tbody>
             {regs.map((r) => {
               const fid = `r-${r.id}`;
@@ -67,16 +66,9 @@ export default async function RegistrationsTab({ params, searchParams }) {
                   <td><input form={fid} name="phone" defaultValue={r.phone || ''} disabled={!manage} /><input form={fid} type="hidden" name="job_title" value={r.job_title || ''} /></td>
                   <td>{manage ? <select form={fid} name="status" defaultValue={r.status}>{STATUSES.map((s) => <option key={s}>{s}</option>)}</select> : <Badge>{r.status}</Badge>}</td>
                   {groups.length ? <td>{manage ? <select form={fid} name="group_id" defaultValue={r.group_id || ''}><option value="">–</option>{groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select> : <span className="muted small">{groups.find((g) => g.id === r.group_id)?.name || '–'}</span>}</td> : null}
-                  <td>
-                    {checkin && ['confirmed', 'attended'].includes(r.status) ? (
-                      <form action={toggleCheckIn}><input type="hidden" name="id" value={r.id} /><input type="hidden" name="return_to" value={here} />
-                        <button className={`small ${r.status === 'attended' ? '' : 'secondary'}`}>{r.status === 'attended' ? '✓ In' : 'Check in'}</button></form>
-                    ) : <span className="muted small">{r.status === 'attended' ? '✓ In' : '—'}</span>}
-                  </td>
                                     <td className="sticky-act">
                     <div className="stack">
-                      {manage ? <form id={fid} action={A.updateRegistration}><Hid eventId={e.id} tab="registrations" id={r.id} /><Act k="save" /></form> : null}
-                      {approve && ['pending', 'waitlisted', 'confirmed'].includes(r.status) ? <form action={decideRegistration}><Hid eventId={e.id} tab="registrations" id={r.id} extra={{ decision: 'reject' }} /><Act k="reject" /></form> : null}
+                      {manage ? <form id={fid} action={A.updateRegistration}><Hid eventId={e.id} tab="registrations" id={r.id} /><Act k="edit" /></form> : null}
                       {manage ? <form action={A.removeRegistration}><Hid eventId={e.id} tab="registrations" id={r.id} /><Act k="remove" /></form> : null}
                     </div>
                   </td>

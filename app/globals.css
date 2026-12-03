@@ -593,3 +593,20 @@ table.wide-tbl td:has(.ib), table.wide-tbl td.sticky-act { white-space: nowrap; 
 /* Patch 12: number boxes (capacity, amounts) and drop-downs do not need the full column. */
 .form-grid input[type=number], input#capacity { max-width: 110px; }
 .form-grid select { max-width: 235px; }
+
+/* Documents tab: one line per guest, one column per document type, a tick at the end */
+table.doc-tbl td { vertical-align: middle; white-space: nowrap; }
+table.doc-tbl .doc-up.one { flex-wrap: nowrap; }
+table.doc-tbl .doc-up.one select { width: 104px; }
+table.doc-tbl .doc-up.one input[type=file] { flex: 1 1 auto; min-width: 140px; max-width: 190px; }
+table.doc-tbl .doc-up.one label { flex-basis: auto; white-space: nowrap; }
+table.doc-tbl .doc-up.one button { margin: 0; }
+table.doc-tbl th.ctr, table.doc-tbl td.ctr { text-align: center; }
+.doc-link { display: inline-flex; align-items: center; gap: 8px; position: relative; }
+.doc-link a { font-weight: 600; }
+.ddot { width: 9px; height: 9px; border-radius: 50%; background: #d8a23a; display: inline-block; }
+.ddot.verified { background: #2f9d62; } .ddot.rejected { background: #d14b4b; }
+.doc-more { position: relative; } .doc-more summary { cursor: pointer; list-style: none; padding: 0 6px; color: var(--muted); font-weight: 700; } .doc-more summary::-webkit-details-marker { display: none; }
+.doc-more form { position: absolute; z-index: 5; right: 0; top: 100%; width: 210px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px; box-shadow: 0 10px 26px rgba(28, 27, 46, .18); display: grid; gap: 8px; white-space: normal; }
+button.tick { width: 26px; height: 26px; min-width: 0; padding: 0; margin: 0; border-radius: 7px; border: 1.5px solid var(--line); background: var(--card); color: #fff; font-size: 15px; line-height: 1; box-shadow: none; }
+button.tick.on { background: #2f9d62; border-color: #2f9d62; }

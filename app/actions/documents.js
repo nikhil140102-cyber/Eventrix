@@ -85,6 +85,24 @@ export async function reviewDocument(formData) {
   redirect(back({ notice: decision === 'verify' ? 'Marked as verified.' : 'Marked as rejected. The guest sees the note and can upload again.' }));
 }
 
+// The last column of the Documents tab: mark every document of one guest as checked (or undo it).
+export async function setGuestChecked(formData) {
+  const e = await eventById(str(formData, 'event_id'));
+  const actor = await guard('document.review', e.id);
+  const back = (p) => backTo(e, formData, p, 'documents');
+  const rid = str(formData, 'registration_id');
+  const reg = isUuid(rid) ? await db.one('select id from registrations where id = $1 and event_id = $2', [rid, e.id]) : null;
+  if (!reg) redirect(back({ error: 'Guest not found.' }));
+  const on = str(formData, 'checked') === '1';
+  if (on) {
+    await db.query(`update guest_documents set status = 'verified', reviewed_by = $2, reviewed_at = now() where registration_id = $1 and event_id = $3`, [reg.id, actor.id, e.id]);
+  } else {
+    await db.query(`update guest_documents set status = 'uploaded', reviewed_by = null, reviewed_at = null where registration_id = $1 and event_id = $2`, [reg.id, e.id]);
+  }
+  await audit(db, actor.id, on ? 'document.verified' : 'document.unchecked', 'event', e.id);
+  redirect(back({ notice: on ? 'Marked as checked.' : 'Check removed.' }));
+}
+
 // The team uploads a document for a confirmed guest (for example one they sent on WhatsApp), for the hotel pre-check-in.
 export async function uploadDocumentForGuest(formData) {
   const e = await eventById(str(formData, 'event_id'));

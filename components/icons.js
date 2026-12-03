@@ -5,6 +5,7 @@ export const Calendar = (p) => <svg {...base} {...p}><rect x="2.5" y="3.5" width
 export const Person = (p) => <svg {...base} {...p}><circle cx="9" cy="6.3" r="2.8" /><path d="M3.5 15.5c.5-3 2.7-4.6 5.5-4.6s5 1.6 5.5 4.6" /></svg>;
 export const Link = (p) => <svg {...base} {...p}><path d="M7.5 10.5a3 3 0 0 0 4.2 0l2.3-2.3a3 3 0 0 0-4.2-4.2l-.8.8" /><path d="M10.5 7.5a3 3 0 0 0-4.2 0L4 9.8a3 3 0 0 0 4.2 4.2l.8-.8" /></svg>;
 export const Save = (p) => <svg {...base} {...p}><path d="M3 3.5A.5.5 0 0 1 3.5 3h9.2L15 5.3v9.2a.5.5 0 0 1-.5.5h-11a.5.5 0 0 1-.5-.5z" /><path d="M5.5 3v3.5h5V3M5.5 15v-4.5h7V15" /></svg>;
+export const Pencil = (p) => <svg {...base} {...p}><path d="M3 15l.8-3.4L12.4 3a1.4 1.4 0 0 1 2 0l.6.6a1.4 1.4 0 0 1 0 2L6.4 14.2zM11 4.5l2.5 2.5" /></svg>;
 export const Trash = (p) => <svg {...base} {...p}><path d="M3.5 5h11M7 5V3.5h4V5M5 5l.6 9.5h6.8L13 5M7.5 8v4M10.5 8v4" /></svg>;
 export const Plus = (p) => <svg {...base} strokeWidth={2} {...p}><path d="M9 3.5v11M3.5 9h11" /></svg>;
 export const Flag = (p) => <svg {...base} {...p}><path d="M4.5 15.5V3M4.5 3.8h8l-1.6 2.7 1.6 2.7h-8" /></svg>;

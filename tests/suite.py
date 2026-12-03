@@ -78,9 +78,7 @@ r = d.post(E + '/registrations', {'id': rid, 'tab': 'registrations', 'full_name'
 check('B16 edit registration inline', 'Registration saved' in d.loc(r), d.loc(r))
 t = d.get(E + '/registrations').text
 check('B17 registration edit persisted', 'Walk-In Guest' in t and 'Renamed Co' in t and '12345' in t)
-r = d.post(E + '/registrations', {'id': rid, 'return_to': E + '/registrations'}, {})
-check('B18 check-in from admin', E in d.loc(r), d.loc(r))
-check('B19 shows checked in', '✓ In' in d.get(E + '/registrations').text)
+check('B18 no check-in button on the Registrations tab (reception desk does that)', 'Check in' not in d.get(E + '/registrations').text and not [x for x in d.forms(E + '/registrations') if 'return_to' in x[1]])
 f = [x for x in d.forms(E + '/registrations') if x[1].get('id') == rid and 'return_to' not in x[1] and 'full_name' not in x[1] and 'user_id' not in x[1]][0]
 r = d.s.post(B + E + '/registrations', files={f[0]: (None, ''), **{k: (None, v) for k, v in f[1].items()}}, allow_redirects=False)
 check('B20 remove registration', 'Registration removed' in d.loc(r), d.loc(r))

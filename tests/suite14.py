@@ -72,22 +72,19 @@ rg=ad.get(D+'/registrations').text
 T('registrations: no resend-login button', 'Resend login' not in rg)
 T('registrations: no temporary-login password field', 'name="password"' not in rg and 'a_pw' not in rg)
 gp=ad.get(G).text
-T('guests: resend-login button for registered guests', 'Resend login' in gp)
-# a guest added by hand has no registration, so no email button for it and a forged post is refused
+T('guests: no resend-login icon any more', 'Resend login' not in gp)
+T('registrations: no check-in column and no reject button', '>Check-in<' not in rg and 'Reject' not in rg and 'Check in' not in rg)
+def actions(pg, tab):
+    out=[]
+    for f in ad.forms(pg):
+        if f[1].get('tab')==tab and f[1].get('id'): out.append(re.findall(r'title="([^"]+)"', f[2]) or re.findall(r'<span class="sr">([^<]+)', f[2]))
+    return out
+ga=actions(G,'guests'); ha=actions(D+'/hosts','hosts'); ra=actions(D+'/registrations','registrations')
+T('guests rows: only Edit and Remove', ga and all(a and (a[0].startswith('Edit') or a[0]=='Remove') for a in ga), ga[:4])
+T('hosts rows: only Edit and Remove', all(a and (a[0].startswith('Edit') or a[0]=='Remove') for a in ha), ha[:4])
+T('registration rows: only Edit and Remove', ra and all(a and (a[0].startswith('Edit') or a[0]=='Remove') for a in ra), ra[:4])
 hf=form(ad,G,['invited_by'],lacks=('id',))
 r=send(ad,G,hf,{'full_name':'Manual Guest','email':'manual.guest@example.test','status':'confirmed'}); T('manual guest added', 'Guest added' in loc(r), loc(r))
-mg=row(ad,G,full_name='Manual Guest')
-mid=mg[1]['id'] if mg else ''
-rs=[f for f in ad.forms(G) if f[1].get('id') and 'Resend login' in f[2]]
-T('resend button not on the manual guest', mid and all(f[1]['id']!=mid for f in rs), mid)
-forged=[f for f in ad.forms(G) if f[1].get('id') and 'Resend login' in f[2]][0]
-r=ad.s.post(B+G,files={forged[0]:(None,''),**{k:(None,str(v)) for k,v in {**forged[1],'id':mid}.items()}},allow_redirects=False)
-T('forged resend for a manual guest refused', 'Only guests who are selected' in loc(r), loc(r))
-mb0=requests.get(B+'/dev/mailbox').text
-r=send(ad,G,forged,{}); T('resend to a selected guest', 'temporary login was emailed' in loc(r), loc(r))
-T('the email was sent', len(requests.get(B+'/dev/mailbox').text)>len(mb0))
-r=st.s.post(B+G,files={forged[0]:(None,''),**{k:(None,str(v)) for k,v in forged[1].items()}},allow_redirects=False)
-T('staff cannot resend a guest login', 'temporary login was emailed' not in loc(r))
 
 # ---- Reception desk
 r=rc.get('/',); 
@@ -334,4 +331,43 @@ T('checklist copied (before-the-event tab has sections)', 'checklist?phase=day' 
 fake=dict(dupform[0][1])
 rs=st.s.post(B+src,files={dupform[0][0]:(None,''),**{k:(None,v) for k,v in {**fake,'title':'Hacked Copy'}.items()}},allow_redirects=False)
 T('staff cannot duplicate by replaying the action', 'hacked-copy' not in ad.get('/admin/events').text.lower(), rs.headers.get('location'))
+
+# ---- patch 14b: Setup cards folded, Checklist trimmed, Documents one line per guest
+sp=ad.get(D+'/setup').text
+T('setup: Save as a template card starts folded', re.search(r'class="card folded"[^>]*>(?:<input[^>]*>)*<h2>Save as a template', sp) is not None, '')
+T('setup: Others card always starts folded', re.search(r'class="card tight folded"><div class="toolbar"><b>Others', sp) is not None, '')
+# a section and a task in the After tab, so there is something to look at
+af=form(ad,D+'/checklist?phase=post',['stage_id','title'])
+if af: send(ad,D+'/checklist',af,{'title':'Send thanks','tab':'checklist:post'})
+ck=ad.get(D+'/checklist?phase=post').text
+T('checklist has a task to inspect', 'Send thanks' in ck, '')
+T('checklist: no stage-summary ring list', 'class="steps"' not in ck, '')
+T('checklist: no stage order box, depends-on link or Group / Shown when lines', 'aria-label="Order"' not in ck and 'aria-label="Depends on"' not in ck and 'Shown when' not in ck and 'aria-label="Group"' not in ck, '')
+tf=[f for f in ad.forms(D+'/checklist?phase=post') if f[1].get('title')=='Send thanks' and f[1].get('id')]
+T('checklist: hidden values still ride along (group, module, depends on)', bool(tf) and all(k in tf[0][1] for k in ('grp','module','depends_on')), tf[0][1].keys() if tf else 'no task form')
+pk=ad.get(D+'/plan').text
+T('plan keeps its stage list, order box and Group / Shown when', 'class="steps"' in pk and 'aria-label="Order"' in pk and 'Shown when' in pk, '')
+# documents tab
+dt=ad.get(D+'/documents').text
+T('documents: one column per document type, a Checked column, no Documents column', all(f'<th>{x}</th>' in dt for x in ('Aadhaar','PAN','Passport','Other ID')) and 'Checked</th>' in dt and '<th>Documents</th>' not in dt, '')
+T('documents: upload for them is one compact line (no verified checkbox)', 'name="verified"' not in dt and 'doc-up one' in dt, '')
+up_f=[f for f in ad.forms(D+'/documents') if 'doc_type' in f[1] and 'registration_id' in f[1]]
+if up_f:
+    png=bytes.fromhex('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c63000100000005000100')+b'\x00'*20
+    fl={up_f[0][0]:(None,''),**{k:(None,str(v)) for k,v in up_f[0][1].items() if k!='file'},'doc_type':(None,'pan'),'consent':(None,'on'),'file':('pan.png',png,'image/png')}
+    ad.s.post(B+D+'/documents',files=fl,allow_redirects=False)
+    dt=ad.get(D+'/documents').text
+    T('documents: the PAN shows as a View link in the PAN column', re.search(r'href="/documents/[0-9a-f-]{36}"[^>]*>View',dt) is not None, '')
+    cf=[f for f in ad.forms(D+'/documents') if f[1].get('checked')=='1' and f[1].get('registration_id')==up_f[0][1]['registration_id']]
+    T('documents: Checked tick is offered for that guest', bool(cf), '')
+    if cf:
+        r=send(ad,D+'/documents',cf[0]); T('ticking marks them checked', 'Marked as checked' in loc(r), loc(r))
+        dt=ad.get(D+'/documents').text
+        T('the tick now shows and can be undone', 'button class="tick on"' in dt, '')
+        cf2=[f for f in ad.forms(D+'/documents') if f[1].get('checked')=='0']
+        r=send(ad,D+'/documents',cf2[0]); T('undo works', 'Check removed' in loc(r), loc(r))
+    r=at.s.post(B+D+'/documents',files={cf[0][0]:(None,''),**{k:(None,str(v)) for k,v in cf[0][1].items()}},allow_redirects=False) if cf else None
+    T('an attendee cannot tick documents by replaying the action', r is None or 'Marked as checked' not in loc(r), '')
+else:
+    T('documents upload form found', False, '')
 print(f'PASSED {P} FAILED {F}')

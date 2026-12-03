@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import EventFrame, { Hid, loadAdminEvent } from '@/components/EventFrame.js';
-import { Badge, Stat } from '@/components/ui.js';
-import { reviewDocument, uploadDocumentForGuest } from '@/app/actions/documents.js';
+import { Stat } from '@/components/ui.js';
+import { reviewDocument, setGuestChecked, uploadDocumentForGuest } from '@/app/actions/documents.js';
 import { db } from '@/lib/db.js';
 import { fmt } from '@/lib/format.js';
 import { DOC_LABEL, DOC_TYPES, purgeExpiredDocuments } from '@/lib/docstore.js';
@@ -40,49 +40,65 @@ export default async function DocumentsTab({ params, searchParams }) {
       <div className="card tight">
         <div className="toolbar">
           <b>ID documents</b>
-          <span className="muted small">For hotel pre-check-in. Everyone confirmed from the registrations is listed here: guests upload their own from their portal, or you can upload for them in the last column. Files are stored encrypted, opened only here and by the guest, and deleted automatically after the retention period. Every time someone on the team opens one it is written to the audit log.</span>
+          <span className="muted small">For hotel pre-check-in. Everyone confirmed from the registrations is listed here: guests upload their own from their portal, or you can upload for them here. Tick the last column once their documents are checked. Files are stored encrypted, opened only here and by the guest, and deleted automatically after the retention period. Every time someone on the team opens one it is written to the audit log.</span>
           <span style={{ marginLeft: 'auto' }} className="row">
             <Link className={`btn small ${missingOnly ? '' : 'secondary'}`} href={missingOnly ? here : `${here}?show=missing`}>{missingOnly ? 'Show everyone' : 'Only people with nothing uploaded'}</Link>
             <Link className="btn small secondary" href={`/admin/events/${e.slug}/email?template=bulk_documents_reminder&group=no_documents`}>Email the ones who have not</Link>
           </span>
         </div>
-        <table className="tbl-pad sticky-first wide-tbl">
-          <thead><tr><th>Guest</th><th>Documents</th><th>Upload for them</th></tr></thead>
+        <table className="tbl-pad sticky-first wide-tbl doc-tbl">
+          <thead><tr><th>Guest</th><th>Upload for them</th>{DOC_TYPES.map(([k, l]) => <th key={k}>{l}</th>)}<th className="ctr">Checked</th></tr></thead>
           <tbody>
-            {shown.map((p) => (
-              <tr key={p.registration_id}>
-                <td style={{ minWidth: 200 }}><b>{p.full_name || p.email}</b><div className="muted small">{p.email}{p.phone ? ` · ${p.phone}` : ''}</div></td>
-                <td>
-                  {p.docs.length === 0 ? <span className="muted small">Nothing uploaded. Ask them to upload, or to call the support number.</span> : p.docs.map((d) => (
-                    <div key={d.id} className="act-row" style={{ alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-                      <div style={{ flex: 1, minWidth: 220 }}>
-                        <b>{DOC_LABEL[d.type] || d.type}</b> <Badge tone={d.status === 'verified' ? 'green' : d.status === 'rejected' ? 'red' : 'amber'}>{d.status}</Badge>
-                        <div className="muted small">{d.file} · {Math.max(1, Math.round(d.size / 1024))} KB · uploaded {fmt(d.at)} · deleted automatically after {fmt(d.delete_after)}</div>
-                        {d.note ? <div className="muted small">Note: {d.note}</div> : null}
-                      </div>
-                      <a className="btn small secondary" href={`/documents/${d.id}`} target="_blank" rel="noreferrer" style={{ marginTop: 0 }}>View</a>
-                      <form action={reviewDocument} className="row" style={{ gap: 6 }}>
-                        <Hid eventId={e.id} tab="documents" id={d.id} />
-                        <input name="note" placeholder="Note (optional)" style={{ width: 150 }} />
-                        <button name="decision" value="verify" className="small" style={{ marginTop: 0 }}>Verify</button>
-                        <button name="decision" value="reject" className="small secondary" style={{ marginTop: 0 }}>Reject</button>
-                        <button name="decision" value="delete" className="small danger" style={{ marginTop: 0 }}>Delete</button>
+            {shown.map((p) => {
+              const byType = Object.fromEntries(p.docs.map((d) => [d.type, d]));
+              const allChecked = p.docs.length > 0 && p.docs.every((d) => d.status === 'verified');
+              return (
+                <tr key={p.registration_id}>
+                  <td style={{ minWidth: 200 }}><b>{p.full_name || p.email}</b><div className="muted small">{p.email}{p.phone ? ` · ${p.phone}` : ''}</div></td>
+                  <td style={{ minWidth: 420 }}>
+                    <form action={uploadDocumentForGuest} className="doc-up one">
+                      <Hid eventId={e.id} tab="documents" extra={{ registration_id: p.registration_id }} />
+                      <select name="doc_type" aria-label="Document type" defaultValue="aadhaar">{DOC_TYPES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+                      <input name="file" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" aria-label="File" required />
+                      <label className="small" title="Tick to confirm the guest agreed that we keep it for check-in"><input type="checkbox" name="consent" /> Agreed</label>
+                      <button className="small" style={{ marginTop: 0 }}>Upload</button>
+                    </form>
+                  </td>
+                  {DOC_TYPES.map(([k, l]) => {
+                    const d = byType[k];
+                    return (
+                      <td key={k} className="doc-cell">
+                        {d ? (
+                          <div className="doc-link">
+                            <a href={`/documents/${d.id}`} target="_blank" rel="noreferrer" title={`${d.file} · ${Math.max(1, Math.round(d.size / 1024))} KB · uploaded ${fmt(d.at)} · deleted automatically after ${fmt(d.delete_after)}`}>View</a>
+                            <i className={`ddot ${d.status}`} title={d.status} />
+                            <details className="doc-more">
+                              <summary aria-label={`More for ${l}`} title="Note, reject or delete">⋯</summary>
+                              <form action={reviewDocument}>
+                                <Hid eventId={e.id} tab="documents" id={d.id} />
+                                <input name="note" placeholder="Note (optional)" defaultValue={d.note || ''} />
+                                <div className="row" style={{ gap: 6 }}>
+                                  <button name="decision" value="reject" className="small secondary">Reject</button>
+                                  <button name="decision" value="delete" className="small danger">Delete</button>
+                                </div>
+                              </form>
+                            </details>
+                          </div>
+                        ) : <span className="muted">–</span>}
+                      </td>
+                    );
+                  })}
+                  <td className="ctr">
+                    {p.docs.length ? (
+                      <form action={setGuestChecked}>
+                        <Hid eventId={e.id} tab="documents" extra={{ registration_id: p.registration_id, checked: allChecked ? '0' : '1' }} />
+                        <button className={`tick${allChecked ? ' on' : ''}`} aria-label={allChecked ? 'Checked: click to undo' : 'Mark as checked'} title={allChecked ? 'Checked. Click to undo.' : 'Mark all their documents as checked'}>{allChecked ? '✓' : ''}</button>
                       </form>
-                    </div>
-                  ))}
-                </td>
-                <td style={{ minWidth: 250 }}>
-                  <form action={uploadDocumentForGuest} className="doc-up">
-                    <Hid eventId={e.id} tab="documents" extra={{ registration_id: p.registration_id }} />
-                    <select name="doc_type" aria-label="Document type" defaultValue="aadhaar">{DOC_TYPES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-                    <input name="file" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" aria-label="File" required />
-                    <label className="small"><input type="checkbox" name="consent" /> Guest agreed we keep it for check-in</label>
-                    <label className="small"><input type="checkbox" name="verified" /> Already checked, mark verified</label>
-                    <button className="small" style={{ marginTop: 0 }}>Upload</button>
-                  </form>
-                </td>
-              </tr>
-            ))}
+                    ) : <span className="muted">–</span>}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
         {shown.length === 0 ? <div className="empty">{missingOnly ? 'Everyone has uploaded something.' : 'Nobody is confirmed yet.'}</div> : null}

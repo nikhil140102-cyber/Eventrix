@@ -6,7 +6,7 @@ import { db } from '@/lib/db.js';
 import { guard, str, url } from '@/lib/guard.js';
 import { fromInput, isEmail, isUuid, slugify } from '@/lib/format.js';
 import { getOrg, can } from '@/lib/permissions.js';
-import { sendAcceptance } from '@/lib/approval.js';
+import { sendAcceptance, sendRejection } from '@/lib/approval.js';
 import { audit } from '@/lib/audit.js';
 import { hashPassword, randomPassword } from '@/lib/passwords.js';
 import { issueTemporaryLogin, setChosenPassword } from '@/lib/credentials.js';
@@ -300,8 +300,9 @@ export async function updateRegistration(formData) {
   if (!reg) redirect(back(e, formData, { error: 'Registration not found.' }));
   // Choosing "confirmed" for a pending, waitlisted or rejected person accepts them: same as the old tick button (access email with the invite).
   const accepting = status === 'confirmed' && ['pending', 'waitlisted', 'rejected'].includes(reg.status) && (await can(actor.id, 'registration.approve', e.id));
+  const rejecting = status === 'rejected' && ['pending', 'waitlisted', 'confirmed'].includes(reg.status) && (await can(actor.id, 'registration.approve', e.id));
   await db.tx(async (t) => {
-    if (accepting) await t.query('update registrations set decided_by = $2, decided_at = now() where id = $1', [id, actor.id]);
+    if (accepting || rejecting) await t.query('update registrations set decided_by = $2, decided_at = now() where id = $1', [id, actor.id]);
     await t.query(
       `update registrations set status=$2, checked_in_at = case when $2 = 'attended' then coalesce(checked_in_at, now()) else null end where id=$1`,
       [id, status]
@@ -318,6 +319,11 @@ export async function updateRegistration(formData) {
     await syncGuestFromRegistration(t, id);
     await audit(t, actor.id, 'registration.updated', 'registration', id, { status });
   });
+  if (rejecting) {
+    const fullEvent = await db.one('select * from events where id = $1', [e.id]);
+    await sendRejection(fullEvent, reg.user_id);
+    redirect(back(e, formData, { notice: 'Rejected. They were told by email.' }));
+  }
   if (accepting) {
     const fullEvent = await db.one('select * from events where id = $1', [e.id]);
     await sendAcceptance(fullEvent, reg.user_id);

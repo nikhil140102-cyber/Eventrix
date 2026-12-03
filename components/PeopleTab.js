@@ -12,7 +12,6 @@ export default async function PeopleTab({ params, searchParams, side = 'guest' }
   const sp = await searchParams;
   const { event: e, user } = await loadAdminEvent(slug, 'guest.view');
   const manage = await can(user.id, 'guest.manage', e.id);
-  const resend = await can(user.id, 'registration.resend_login', e.id);
   const everyone = await db.rows('select * from guests where event_id = $1 order by side, full_name', [e.id]);
   const guests = everyone.filter((g) => g.side === side);
   const count = (f) => guests.filter(f).length;
@@ -52,10 +51,9 @@ export default async function PeopleTab({ params, searchParams, side = 'guest' }
                   <td><input form={fid} name="needs_cab" type="checkbox" defaultChecked={g.needs_cab} disabled={!manage} aria-label="Needs a cab" /></td>
                   <td><select form={fid} name="status" defaultValue={g.status} disabled={!manage}>{STATUS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></td>
                   <td><input form={fid} name="absence_reason" defaultValue={g.absence_reason} disabled={!manage} /></td>
-                  <td className="sticky-act">{manage || resend ? (
+                  <td className="sticky-act">{manage ? (
                     <div className="stack">
-                      {manage ? <form id={fid} action={A.updateGuest}><Hid eventId={e.id} tab={tab} id={g.id} /><Act k="save" /></form> : null}
-                      {resend && g.registration_id && ['confirmed', 'attended'].includes(g.status) ? <form action={A.resendGuestLogin}><Hid eventId={e.id} tab={tab} id={g.id} /><Act k="resend" /></form> : null}
+                      {manage ? <form id={fid} action={A.updateGuest}><Hid eventId={e.id} tab={tab} id={g.id} /><Act k="edit" /></form> : null}
                       {manage ? <form action={A.deleteGuest}><Hid eventId={e.id} tab={tab} id={g.id} /><Act k="remove" /></form> : null}
                     </div>) : null}</td>
                 </tr>

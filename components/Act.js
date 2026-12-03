@@ -1,8 +1,9 @@
-import { Check, Close, Mail, Save, Trash } from '@/components/icons.js';
+import { Check, Close, Mail, Pencil, Save, Trash } from '@/components/icons.js';
 
 // Compact icon button for table rows. The word is kept (hidden visually) for screen readers and tooltips.
 const KINDS = {
   save: [Save, 'Save', ''],
+  edit: [Pencil, 'Edit (saves what you changed in this row)', ''],
   remove: [Trash, 'Remove', 'danger'],
   accept: [Check, 'Accept', ''],
   reject: [Close, 'Reject', 'secondary'],

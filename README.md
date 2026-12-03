@@ -212,3 +212,9 @@ Vercel limits: a request body can be about 4.5 MB, so uploads and imports are ca
 ## Update 16 (patch 14)
 - The "Import from Excel" feature is removed from every page (guests, hosts, registrations, budget, quotes, hotel, itinerary), together with the sample sheets.
 - New: **Duplicate this event** (Details tab). It makes a new draft with the same details, setup (feature switches), plan and checklist. Every task starts again as pending. Guests, registrations, hosts, contacts, polls, feedback, itinerary, hotel, budget and documents start empty.
+
+## Update 17 (patch 15)
+- Setup: "Save as a template" and "Others" start folded.
+- Checklist: the round stage summary, the stage order box, the "depends on" link and the Group / Shown when lines are hidden (their values are kept). The Plan tab is unchanged.
+- Registrations, Guests and Hosts: the action column has only Edit (pencil) and Delete. The Check-in column is gone from Registrations (use the Reception desk). Choosing "rejected" in the Status drop-down sends the polite rejection email, like the old cross button did.
+- Documents: one line per guest. Upload for them (type, file, Agreed, Upload) is a single row; each document type has its own column with a View link; the last column is a tick that marks the guest's documents as checked.
