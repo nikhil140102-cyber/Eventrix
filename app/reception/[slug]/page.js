@@ -6,7 +6,8 @@ import { requireUser } from '@/lib/auth.js';
 import { can } from '@/lib/permissions.js';
 import { db } from '@/lib/db.js';
 import { fmt, whereText } from '@/lib/format.js';
-import { toggleArrival } from '@/app/actions/staff.js';
+import { toggleArrival, scanArrival } from '@/app/actions/staff.js';
+import QrScanner from '@/components/QrScanner.js';
 
 export const dynamic = 'force-dynamic';
 
@@ -48,6 +49,7 @@ export default async function ReceptionEvent({ params, searchParams }) {
         <Stat value={`${hostsIn}/${hostsAll}`} label="Hosts arrived" />
       </div>
       <div className="card flat"><Progress value={arrived} max={all.length} /></div>
+      <QrScanner slug={event.slug} scan={scanArrival} />
 
       <div className="card tight">
         <form className="toolbar" method="get">

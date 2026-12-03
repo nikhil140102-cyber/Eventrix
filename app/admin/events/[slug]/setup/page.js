@@ -1,5 +1,6 @@
 import EventFrame, { Hid, loadAdminEvent } from '@/components/EventFrame.js';
 import Act from '@/components/Act.js';
+import RowEdit from '@/components/RowEdit.js';
 import * as S from '@/app/actions/setup.js';
 import { db } from '@/lib/db.js';
 import { appUrl } from '@/lib/mail.js';
@@ -70,7 +71,7 @@ export default async function SetupTab({ params, searchParams }) {
                   <td><input form={fid} name="label" defaultValue={l.label} /></td>
                   <td><input form={fid} name="source" defaultValue={l.source} placeholder="Website, HubSpot, client..." /></td>
                   <td className="sticky-act"><div className="stack">
-                    <form id={fid} action={S.updateLandingLink}><Hid eventId={e.id} tab="setup" id={l.id} /><Act k="save" /></form>
+                    <form id={fid} action={S.updateLandingLink}><Hid eventId={e.id} tab="setup" id={l.id} /><RowEdit /></form>
                     <form action={S.deleteLandingLink}><Hid eventId={e.id} tab="setup" id={l.id} /><Act k="remove" /></form>
                   </div></td>
                 </tr>
@@ -125,7 +126,7 @@ export default async function SetupTab({ params, searchParams }) {
                   <td style={{ minWidth: 280 }}><input form={fid} name="details" defaultValue={x.details} /></td>
                   <td className="muted small">{x.user_id ? x.full_name || 'One guest' : 'Everyone'}</td>
                   <td className="sticky-act"><div className="stack">
-                    <form id={fid} action={S.updateExtra}><Hid eventId={e.id} tab="setup" id={x.id} /><Act k="save" /></form>
+                    <form id={fid} action={S.updateExtra}><Hid eventId={e.id} tab="setup" id={x.id} /><RowEdit /></form>
                     <form action={S.deleteExtra}><Hid eventId={e.id} tab="setup" id={x.id} /><Act k="remove" /></form>
                   </div></td>
                 </tr>

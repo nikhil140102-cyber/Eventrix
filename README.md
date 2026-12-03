@@ -228,3 +228,9 @@ Vercel limits: a request body can be about 4.5 MB, so uploads and imports are ca
 - New event: the "Start from" template picker is gone, and so are the Saved templates list and the Save as a template cards (Setup and Plan). Use "Duplicate this event" on the Details tab instead.
 - Budget and quotes: stat cards (Quotes, Vendors, Expired, In use, Together), rows read-only until the pencil is pressed (then Save), Edit/Delete only in the actions column. The same Edit button is on the event Budget tab's tables. New "Cab vendors" tab (Cab, Airport transfer, Tempo traveller, Bus).
 - Details tab: Duplicate and Delete cards share one row. Setup: Type of event and "What type of event is it?" share one row.
+
+## Update 20 (patch 18)
+- Every editable table row now uses the Edit pencil (read-only until pressed, then Save): Cab, Feedback, Hotel, Contacts, Itinerary, Setup (landing links, Others), Polls and Travel. Fixes tables where the old icon only refreshed the page.
+- Plan: the "Depends on" box is now called "Dependency".
+- Guest travel is split into Cabs, Flights and Hotels (own table and add form each). Cabs have optional driver name, phone and vehicle number, plus pick-up and drop places. Guests see each booking as a card inside their itinerary (migration 014).
+- QR check-in: each guest and host has a signed pass (lib/qrpass.js; nothing extra is stored). Guests see their QR in the portal, admins print passes from Guests/Hosts > Check-in passes, and the Reception desk has a "Scan a QR pass" card (camera, or handheld scanner / typed code). Scanning marks the person arrived; scanning twice never undoes it. Camera scanning uses the browser's own QR reader (Chrome on Android, Mac); drop jsQR as public/vendor/jsQR.js to enable it elsewhere.

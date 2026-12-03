@@ -224,7 +224,9 @@ export async function deleteItineraryItem(formData) {
 
 /* ---------- Tickets and hotel stay (travel.manage) ---------- */
 
-const BOOKING_KINDS = ['flight', 'hotel', 'other'];
+const BOOKING_KINDS = ['flight', 'hotel', 'cab', 'other'];
+const CAB_COLS = ['from_place', 'to_place', 'driver_name', 'driver_phone', 'vehicle_no'];
+const cabVals = (formData, kind) => CAB_COLS.map((c) => (kind === 'cab' ? str(formData, c).slice(0, 200) : ''));
 const BOOKING_STATUS = ['booked', 'changed', 'delayed', 'cancelled'];
 
 export async function addBooking(formData) {
@@ -235,10 +237,10 @@ export async function addBooking(formData) {
   if (!u || !BOOKING_KINDS.includes(kind)) redirect(bk(e, formData, 'travel', { error: 'Choose a registered guest and the kind of booking.' }));
   const status = BOOKING_STATUS.includes(str(formData, 'status')) ? str(formData, 'status') : 'booked';
   await db.query(
-    `insert into travel_bookings (event_id, user_id, kind, provider, reference, details, starts_at, ends_at, status) values ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
-    [e.id, u.id, kind, str(formData, 'provider'), str(formData, 'reference'), str(formData, 'details'), fromInput(str(formData, 'starts_at')), fromInput(str(formData, 'ends_at')), status]
+    `insert into travel_bookings (event_id, user_id, kind, provider, reference, details, starts_at, ends_at, status, from_place, to_place, driver_name, driver_phone, vehicle_no) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
+    [e.id, u.id, kind, str(formData, 'provider'), str(formData, 'reference'), str(formData, 'details'), fromInput(str(formData, 'starts_at')), fromInput(str(formData, 'ends_at')), status, ...cabVals(formData, kind)]
   );
-  redirect(bk(e, formData, 'travel', { notice: `Booking added for ${u.full_name || u.email}.` }));
+  redirect(bk(e, formData, 'travel', { notice: `${kind === 'cab' ? 'Cab' : kind === 'flight' ? 'Flight' : kind === 'hotel' ? 'Hotel' : 'Booking'} added for ${u.full_name || u.email}.`, view: kind }));
 }
 
 export async function updateBooking(formData) {
@@ -249,15 +251,15 @@ export async function updateBooking(formData) {
   const status = str(formData, 'status');
   if (!isUuid(id) || !BOOKING_KINDS.includes(kind) || !BOOKING_STATUS.includes(status)) redirect(bk(e, formData, 'travel', { error: 'Please check the booking.' }));
   await db.query(
-    `update travel_bookings set kind=$3, provider=$4, reference=$5, details=$6, starts_at=$7, ends_at=$8, status=$9, updated_at=now() where id=$1 and event_id=$2`,
-    [id, e.id, kind, str(formData, 'provider'), str(formData, 'reference'), str(formData, 'details'), fromInput(str(formData, 'starts_at')), fromInput(str(formData, 'ends_at')), status]
+    `update travel_bookings set kind=$3, provider=$4, reference=$5, details=$6, starts_at=$7, ends_at=$8, status=$9, from_place=$10, to_place=$11, driver_name=$12, driver_phone=$13, vehicle_no=$14, updated_at=now() where id=$1 and event_id=$2`,
+    [id, e.id, kind, str(formData, 'provider'), str(formData, 'reference'), str(formData, 'details'), fromInput(str(formData, 'starts_at')), fromInput(str(formData, 'ends_at')), status, ...cabVals(formData, kind)]
   );
-  redirect(bk(e, formData, 'travel', { notice: 'Booking saved.' }));
+  redirect(bk(e, formData, 'travel', { notice: 'Booking saved.', view: kind }));
 }
 
 export async function deleteBooking(formData) {
   const e = await eventById(str(formData, 'event_id'));
   await guard('travel.manage', e.id);
   if (isUuid(str(formData, 'id'))) await db.query('delete from travel_bookings where id=$1 and event_id=$2', [str(formData, 'id'), e.id]);
-  redirect(bk(e, formData, 'travel', { notice: 'Booking removed.' }));
+  redirect(bk(e, formData, 'travel', { notice: 'Booking removed.', view: ['cab', 'flight', 'hotel'].includes(str(formData, 'view')) ? str(formData, 'view') : '' }));
 }

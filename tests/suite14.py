@@ -201,9 +201,9 @@ T('flight number stored in capitals', 'value="6E 204"' in hp)
 T('hotel details shown', all(x in hp for x in ['value="MI Road, Jaipur"','value="Deluxe twin"','value="2027-03-19"']))
 up=[f for f in ad.forms(D+'/hotel') if f[1].get('id') and f[1].get('name')=='IndiGo'][0]
 r=send(ad,D+'/hotel',up,{'arr_time':'09:00','flight_no':'6E 205'}); T('flight edited', 'Saved' in loc(r))
-tp=ad.get(D+'/travel').text
-T('Guest travel offers options to assign', 'Give a flight or hotel to guests' in tp and 'IndiGo' in tp and 'Hotel Raj Palace' in tp)
-af=form(ad,D+'/travel',['option_id'])
+tpf=ad.get(D+'/travel?view=flight').text; tph=ad.get(D+'/travel?view=hotel').text; tp=tpf+tph
+T('Guest travel offers options to assign', 'Give a flight to guests' in tpf and 'Give a hotel to guests' in tph and 'IndiGo' in tpf and 'Hotel Raj Palace' in tph)
+af=form(ad,D+'/travel?view=flight',['option_id'])
 opt={m[1]:m[0] for m in re.findall(r'<option value="([0-9a-f-]{36})"[^>]*>([^<]*)',tp) if 'IndiGo' in m or 'Hotel Raj' in m}
 fl_id=re.search(r'<option value="([0-9a-f-]{36})"[^>]*>Flight: IndiGo',tp).group(1)
 ht_id=re.search(r'<option value="([0-9a-f-]{36})"[^>]*>Hotel: Hotel Raj Palace',tp).group(1)
@@ -212,12 +212,12 @@ T('guests to choose from', len(uid)>=1, uid)
 fl={af[0]:(None,''),'event_id':(None,af[1]['event_id']),'tab':(None,'travel'),'option_id':(None,fl_id)}
 files=[(k,v) for k,v in fl.items()]+[('user_id',(None,u)) for u in uid[:2]]
 r=ad.s.post(B+D+'/travel',files=files,allow_redirects=False); T('flight given to two guests', 'added for 2 guests' in loc(r), loc(r))
-tp2=ad.get(D+'/travel').text
+tp2=ad.get(D+'/travel?view=flight').text
 T('booking carries flight number and times', 'value="IndiGo"' in tp2 and 'value="6E 205"' in tp2 and 'Flight 6E 205' in tp2 and 'arrives 09:00' in tp2, re.findall(r'Flight 6E[^<"]*',tp2)[:2])
 T('booking arrival is filled in', '2027-03-17T09:00' in tp2)
 files=[(af[0],(None,'')),('event_id',(None,af[1]['event_id'])),('tab',(None,'travel')),('option_id',(None,ht_id)),('user_id',(None,uid[0]))]
 r=ad.s.post(B+D+'/travel',files=files,allow_redirects=False); T('hotel given to a guest', 'added for 1 guest' in loc(r), loc(r))
-tp3=ad.get(D+'/travel').text
+tp3=ad.get(D+'/travel?view=hotel').text
 T('hotel booking has check-in, check-out and room', 'Check-in 2027-03-17' in tp3 and 'check-out 2027-03-19' in tp3 and 'Deluxe twin' in tp3)
 r=ad.s.post(B+D+'/travel',files=[(af[0],(None,'')),('event_id',(None,af[1]['event_id'])),('tab',(None,'travel')),('option_id',(None,fl_id))],allow_redirects=False); T('needs at least one guest', 'at least one guest' in loc(r))
 r=ad.s.post(B+D+'/travel',files=[(af[0],(None,'')),('event_id',(None,af[1]['event_id'])),('tab',(None,'travel')),('option_id',(None,'zzz')),('user_id',(None,uid[0]))],allow_redirects=False); T('bad option refused', 'Choose a flight or hotel' in loc(r))
@@ -342,12 +342,12 @@ if af: send(ad,D+'/checklist',af,{'title':'Send thanks','tab':'checklist:post'})
 ck=ad.get(D+'/checklist?phase=post').text
 T('checklist has a task to inspect', 'Send thanks' in ck, '')
 T('checklist: no stage-summary ring list', 'class="steps"' not in ck, '')
-T('checklist: no stage order box, depends-on link or Group / Shown when lines', 'aria-label="Order"' not in ck and 'aria-label="Depends on"' not in ck and 'Shown when' not in ck and 'aria-label="Group"' not in ck, '')
+T('checklist: no stage order box, depends-on link or Group / Shown when lines', 'aria-label="Order"' not in ck and 'aria-label="Dependency"' not in ck and 'Shown when' not in ck and 'aria-label="Group"' not in ck, '')
 tf=[f for f in ad.forms(D+'/checklist?phase=post') if f[1].get('title')=='Send thanks' and f[1].get('id')]
 T('checklist: hidden values still ride along (group, module, depends on)', bool(tf) and all(k in tf[0][1] for k in ('grp','module','depends_on')), tf[0][1].keys() if tf else 'no task form')
 pk=ad.get(D+'/plan').text
 T('plan keeps its stage list and order box; Group / Shown when are hidden', 'class="steps"' in pk and 'aria-label="Order"' in pk and 'Shown when' not in pk and 'aria-label="Group"' not in pk, '')
-T('plan: Depends on is a text box with a label (no link symbol)', 'placeholder="Depends on"' in pk and 'class="datebox' in pk and 'aria-label="Depends on"' in pk, '')
+T('plan: Dependency is a text box with a label (no link symbol)', 'placeholder="Dependency"' in pk and 'class="datebox' in pk and 'aria-label="Dependency"' in pk, '')
 pt=[f for f in ad.forms(D+'/plan') if f[1].get('title') and f[1].get('id') and 'status' in f[1]]
 T('plan: hidden group / module still posted with the task', bool(pt) and all(k in pt[0][1] for k in ('grp','module','depends_on','due_on')), pt[0][1].keys() if pt else 'no task form')
 r=send(ad,D+'/plan',pt[0],{'depends_on':'Venue contract'}) if pt else None
@@ -409,4 +409,45 @@ T('Cab vendors tab lists it, other tabs do not', 'Cab vendors' in ad.get('/admin
 T('cab tab offers cab categories', all(x in ct for x in ['Cab','Airport transfer','Tempo traveller']))
 sp2=ad.get(D+'/setup').text
 T('Setup: type of event and its description share a row', 'class="kind-row"' in sp2, '')
+# ---- patch 18: travel split into cab / flight / hotel, driver details, cards in the itinerary
+tc=ad.get(D+'/travel').text
+T('travel: Cabs, Flights and Hotels views', all(x in tc for x in ('>Cabs','>Flights','>Hotels')) and 'Add a cab' in tc and 'Driver details' in tc)
+T('travel: cab table has driver columns', all(x in tc for x in ('Driver name','Driver phone','Vehicle no.','Pick up from','Drop at')))
+T('travel: flight view has no driver or cab form', 'Add a cab' not in tpf and 'Driver details' not in tpf and 'Add a flight' in tpf and 'Add a hotel' in tph)
+cf=form(ad,D+'/travel?view=cab',['user_id','provider','driver_name'])
+gids=re.findall(r'<option value="([0-9a-f-]{36})"',cf and ad.get(D+'/travel?view=cab').text.split('Add a cab')[1].split('</select>')[0] or '')
+T('cab form lists guests', cf is not None and len(gids)>=1, gids)
+base={'kind':'cab','provider':'Metro Cabs','reference':'MC-77','starts_at':'2027-03-17T08:30','ends_at':'2027-03-17T09:15','status':'booked','from_place':'Jaipur Airport','to_place':'Main Hall','details':'Meet at gate 2'}
+r=send(ad,D+'/travel?view=cab',cf,{**base,'user_id':gids[0],'driver_name':'Ramesh Kumar','driver_phone':'+91 98765 43210','vehicle_no':'RJ14 AB 1234'}); T('cab with driver added', 'Cab added' in loc(r) and 'view=cab' in loc(r), loc(r))
+for g in gids[1:]:
+    send(ad,D+'/travel?view=cab',cf,{**base,'user_id':g,'provider':'Metro Cabs','reference':'MC-guest','driver_name':'Dev Driver','driver_phone':'9811100022','vehicle_no':'RJ14 ZZ 0001'})
+send(ad,D+'/travel?view=cab',cf,{**base,'user_id':gids[0],'reference':'MC-nodriver','starts_at':'2027-03-19T07:00','ends_at':''})
+tc=ad.get(D+'/travel?view=cab').text
+T('cab saved with driver details', all(x in tc for x in ('value="Ramesh Kumar"','value="+91 98765 43210"','value="RJ14 AB 1234"','value="Jaipur Airport"','value="Main Hall"')))
+T('cab not mixed into the flight view', 'value="Metro Cabs"' not in ad.get(D+'/travel?view=flight').text and 'value="Metro Cabs"' not in ad.get(D+'/travel?view=hotel').text)
+T('driver details are optional', 'MC-nodriver' in tc)
+ef=[f for f in ad.forms(D+'/travel?view=cab') if f[1].get('id') and f[1].get('driver_name')=='Ramesh Kumar']
+T('cab row form posts its fields', len(ef)==1, [f[1] for f in ad.forms(D+'/travel?view=cab')][:2])
+if ef:
+    r=send(ad,D+'/travel?view=cab',ef[0],{'driver_name':'Mahesh Singh','vehicle_no':'RJ14 CD 5678'}); T('driver changed', 'Booking saved' in loc(r) and 'view=cab' in loc(r), loc(r))
+    T('driver change shows', 'value="Mahesh Singh"' in ad.get(D+'/travel?view=cab').text)
+r=send(ad,D+'/travel?view=cab',cf,{**base,'user_id':gids[0],'status':'bogus'}); T('bad status becomes booked, not an error', 'error' not in loc(r))
+pg=at.get('/portal/demo-summit-2027').text
+T('guest sees the cab as a card in the itinerary', 'bk-cab' in pg and 'Metro Cabs' in pg and 'Jaipur Airport' in pg and 'Main Hall' in pg, re.findall(r'bk-[a-z]+',pg)[:5])
+T('guest sees driver name, phone link and vehicle', ('Mahesh Singh' in pg or 'Ramesh Kumar' in pg or 'Dev Driver' in pg) and 'href="tel:' in pg and 'RJ14' in pg)
+T('flight and hotel cards are in the itinerary too', 'bk-flight' in pg or 'bk-hotel' in pg, re.findall(r'bk-[a-z]+',pg)[:5])
+T('no separate tickets card when the itinerary is on', 'Tickets and hotel stay' not in pg and 'id="travel"' not in pg)
+T('staff cannot open travel', st.get(D+'/travel?view=cab').status_code in (302,307,403))
+# ---- patch 18: QR check-in
+pp=ad.get(D+'/passes')
+T('passes page opens for admin', pp.status_code==200 and 'Check-in passes' in pp.text and 'class="pass"' in pp.text, pp.status_code)
+T('Guests and Hosts tabs link to passes', '/passes?side=guest' in ad.get(G).text and '/passes?side=host' in ad.get(D+'/hosts').text)
+codes=re.findall(r'EVX1\.[0-9a-f]{32}\.[0-9a-f]{12}',pp.text)
+T('passes carry QR images, not the code as text', pp.text.count('<svg')>=1 and not codes, codes[:1])
+T('passes need the right permission', cl.get(D+'/passes').status_code in (302,307,403) and vd.get(D+'/passes').status_code in (302,307,403))
+pa=at.get('/portal/demo-summit-2027').text
+T('guest sees their own check-in pass in the portal', 'Your check-in pass' in pa and 'aria-label="QR code"' in pa)
+rp=rc.get('/reception/demo-summit-2027')
+T('reception desk has the scanner card', rp.status_code==200 and 'Scan a QR pass' in rp.text and 'Start camera' in rp.text and 'id="scan_code"' in rp.text, rp.status_code)
+T('QR pass is an image, so staff cannot read codes off the page', 'EVX1.' not in rp.text and 'EVX1.' not in pa)
 print(f'PASSED {P} FAILED {F}')

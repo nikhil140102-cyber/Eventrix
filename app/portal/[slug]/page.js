@@ -2,6 +2,8 @@ import { notFound, redirect } from 'next/navigation';
 import Dash from '@/components/Dash.js';
 import LiveResults from '@/components/LiveResults.js';
 import { Alert, Badge, PageHead } from '@/components/ui.js';
+import { passCode } from '@/lib/qrpass.js';
+import { qrSvg } from '@/lib/qr.js';
 import { castVote, submitFeedback } from '@/app/actions/attendee.js';
 import { deleteMyDocument, uploadDocument } from '@/app/actions/documents.js';
 import { requireUser } from '@/lib/auth.js';
@@ -14,7 +16,8 @@ import { getSetting } from '@/lib/settings.js';
 
 export const dynamic = 'force-dynamic';
 
-const TYPE_LABEL = { session: 'Session', flight: 'Flight', pickup: 'Pickup', transfer: 'Transfer', hotel: 'Hotel', meal: 'Meal', other: 'Item' };
+const TYPE_LABEL = { session: 'Session', flight: 'Flight', cab: 'Cab', pickup: 'Pickup', transfer: 'Transfer', hotel: 'Hotel', meal: 'Meal', other: 'Item' };
+const BOOKING_NAME = { cab: 'Cab', flight: 'Flight', hotel: 'Hotel', other: 'Booking' };
 const waLink = (n) => `https://wa.me/${String(n).replace(/\D/g, '')}`;
 
 function Contact({ c }) {
@@ -24,6 +27,30 @@ function Contact({ c }) {
       <span className="muted small">{[c.phone, c.email].filter(Boolean).join(' · ')}</span>
       {c.whatsapp ? <> <a className="btn small secondary" style={{ marginTop: 0 }} href={waLink(c.whatsapp)} target="_blank" rel="noreferrer">WhatsApp</a></> : null}
     </p>
+  );
+}
+
+// One cab, flight or hotel booking as a card. Driver details show only when they were filled in.
+function BookingCard({ b, tz, title }) {
+  const when = [b.starts_at ? fmt(b.starts_at, tz) : '', b.ends_at ? `to ${fmt(b.ends_at, tz)}` : ''].filter(Boolean).join(' ');
+  const route = b.kind === 'cab' && (b.from_place || b.to_place) ? `${b.from_place || '...'} → ${b.to_place || '...'}` : '';
+  const hasDriver = b.kind === 'cab' && (b.driver_name || b.driver_phone || b.vehicle_no);
+  return (
+    <div className={`bk-card bk-${b.kind}`}>
+      <div className="bk-head"><b>{title}</b> <Badge tone={b.status === 'booked' ? 'green' : b.status === 'cancelled' ? 'red' : 'amber'}>{b.status}</Badge></div>
+      {when ? <div className="muted small">{when}</div> : null}
+      {route ? <div className="small">{route}</div> : null}
+      {b.reference ? <div className="small">{b.kind === 'flight' ? 'PNR' : 'Reference'}: <b>{b.reference}</b></div> : null}
+      {hasDriver ? (
+        <div className="bk-driver small">
+          <span className="muted">Driver</span>{' '}
+          {b.driver_name ? <b>{b.driver_name}</b> : null}
+          {b.driver_phone ? <> · <a href={`tel:${String(b.driver_phone).replace(/[^+\d]/g, '')}`}>{b.driver_phone}</a></> : null}
+          {b.vehicle_no ? <> · <span>{b.vehicle_no}</span></> : null}
+        </div>
+      ) : null}
+      {b.details ? <div className="small" style={{ whiteSpace: 'pre-wrap' }}>{b.details}</div> : null}
+    </div>
   );
 }
 
@@ -90,8 +117,19 @@ export default async function PortalEvent({ params, searchParams }) {
         [event.event_id, user.id, groupId]
       )
     : [];
+  const passGuest = confirmed
+    ? await db.one(
+        `select g.id from guests g left join registrations r on r.id = g.registration_id
+          where g.event_id = $1 and g.side = 'guest' and (r.user_id = $2 or lower(btrim(g.email)) = lower($3)) order by (r.user_id = $2) desc nulls last limit 1`,
+        [event.event_id, user.id, user.email || '']
+      )
+    : null;
+  const bookings = features.has('travel') ? await db.rows('select * from travel_bookings where event_id = $1 and user_id = $2 order by starts_at nulls last', [event.event_id, user.id]) : [];
+  // Cab, flight and hotel bookings sit in the itinerary as cards between the other items.
+  const inItinerary = features.has('itinerary');
   const timeline = [
     ...items.map((x) => ({ key: `i${x.id}`, type: x.type, title: x.title, sub: '', starts_at: x.starts_at, ends_at: x.ends_at, location: x.location, notes: x.notes })),
+    ...(inItinerary ? bookings.map((b) => ({ key: `b${b.id}`, type: b.kind, title: `${BOOKING_NAME[b.kind] || 'Booking'}${b.provider ? ` · ${b.provider}` : ''}`, starts_at: b.starts_at, ends_at: b.ends_at, booking: b })) : []),
   ].sort((a, b) => (a.starts_at ? new Date(a.starts_at).getTime() : Infinity) - (b.starts_at ? new Date(b.starts_at).getTime() : Infinity));
   const now = Date.now();
   const next = timeline.find((x) => x.starts_at && new Date(x.ends_at || x.starts_at).getTime() >= now) || null;
@@ -102,7 +140,6 @@ export default async function PortalEvent({ params, searchParams }) {
     if (last && last.label === label) last.rows.push(x);
     else days.push({ label, rows: [x] });
   }
-  const bookings = features.has('travel') ? await db.rows('select * from travel_bookings where event_id = $1 and user_id = $2 order by starts_at nulls last', [event.event_id, user.id]) : [];
   const docs = features.has('documents') && confirmed ? await db.rows('select id, doc_type, file_name, status, note, delete_after from guest_documents where event_id = $1 and user_id = $2 order by uploaded_at', [event.event_id, user.id]) : [];
   const extras = await db.rows('select * from event_extras where event_id = $1 and (user_id is null or user_id = $2) order by position', [event.event_id, user.id]);
   const guests = features.has('guest_list') ? await db.rows('select name, company, kind from v_guest_list where event_id = $1 order by name', [event.event_id]) : [];
@@ -133,6 +170,15 @@ export default async function PortalEvent({ params, searchParams }) {
           <a className="btn" href={joinLink(ev)} target="_blank" rel="noopener noreferrer">Open the online link</a>
         </div>
       ) : null}
+      {passGuest ? (
+        <div className="card" id="pass">
+          <h2>Your check-in pass</h2>
+          <div style={{ display: 'flex', gap: 18, alignItems: 'center', flexWrap: 'wrap' }}>
+            <div dangerouslySetInnerHTML={{ __html: qrSvg(passCode(passGuest.id), { size: 180 }) }} />
+            <p className="muted" style={{ margin: 0, maxWidth: 420 }}>Show this QR code at the reception desk on the day. It is only for you, so please do not share it.</p>
+          </div>
+        </div>
+      ) : null}
       {event.registration_status === 'waitlisted' ? <p className="alert error" style={{ background: '#fff4d6', color: '#9a6700' }}>You are on the waitlist. We will email you if a place opens up.</p> : null}
       <div className="card"><p>{event.description}</p></div>
       {ev.agenda ? <div className="card"><h2>Agenda</h2><p style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{ev.agenda}</p></div> : null}
@@ -154,10 +200,10 @@ export default async function PortalEvent({ params, searchParams }) {
                 <table><tbody>{d.rows.map((x) => (
                   <tr key={x.key}>
                     <td style={{ width: 110 }}>{x.starts_at ? fmtTime(x.starts_at, event.timezone) : ''}</td>
-                    <td><b>{x.title}</b> {x.type !== 'session' ? <span className="badge grey">{TYPE_LABEL[x.type]}</span> : null}
+                    {x.booking ? <td><BookingCard b={x.booking} tz={event.timezone} title={x.title} /></td> : <td><b>{x.title}</b> {x.type !== 'session' ? <span className="badge grey">{TYPE_LABEL[x.type]}</span> : null}
                       {x.sub ? <div className="muted small">{x.sub}</div> : null}
                       {x.location ? <div className="muted small">{x.location}</div> : null}
-                      {x.notes ? <div className="muted small">{x.notes}</div> : null}</td>
+                      {x.notes ? <div className="muted small">{x.notes}</div> : null}</td>}
                   </tr>
                 ))}</tbody></table>
               </div>
@@ -166,19 +212,9 @@ export default async function PortalEvent({ params, searchParams }) {
         </>
       ) : null}
 
-      {features.has('travel') ? (
-        <div className="card" id="travel"><h2>Tickets and hotel stay</h2>
-          {bookings.length === 0 ? <p className="muted">Your team will add your tickets and hotel details here once they are booked.</p> : bookings.map((b) => (
-            <div key={b.id} className="act-row" style={{ alignItems: 'flex-start' }}>
-              <div style={{ flex: 1 }}>
-                <b>{b.kind === 'flight' ? 'Flight' : b.kind === 'hotel' ? 'Hotel' : 'Booking'}{b.provider ? ` · ${b.provider}` : ''}</b>{' '}
-                <Badge>{b.status}</Badge>
-                <div className="muted small">{[b.starts_at ? fmt(b.starts_at, event.timezone) : '', b.ends_at ? `to ${fmt(b.ends_at, event.timezone)}` : ''].filter(Boolean).join(' ')}</div>
-                {b.reference ? <div className="small">Reference: <b>{b.reference}</b></div> : null}
-                {b.details ? <div className="small" style={{ whiteSpace: 'pre-wrap' }}>{b.details}</div> : null}
-              </div>
-            </div>
-          ))}
+      {features.has('travel') && !inItinerary ? (
+        <div className="card" id="travel"><h2>Your cab, flight and hotel</h2>
+          {bookings.length === 0 ? <p className="muted">Your team will add your cab, tickets and hotel details here once they are booked.</p> : bookings.map((b) => <div key={b.id} style={{ marginBottom: 10 }}><BookingCard b={b} tz={event.timezone} title={`${BOOKING_NAME[b.kind] || 'Booking'}${b.provider ? ` · ${b.provider}` : ''}`} /></div>)}
         </div>
       ) : null}
 

@@ -1,5 +1,6 @@
 import EventFrame, { Hid, loadAdminEvent } from '@/components/EventFrame.js';
 import Act from '@/components/Act.js';
+import RowEdit from '@/components/RowEdit.js';
 import * as S from '@/app/actions/setup.js';
 import { db } from '@/lib/db.js';
 import { toInput } from '@/lib/format.js';
@@ -40,7 +41,7 @@ export default async function ItineraryTab({ params, searchParams }) {
                   <td style={{ minWidth: 180 }}><input form={fid} name="notes" defaultValue={i.notes} /></td>
                   <td className="muted small">{i.user_id ? i.guest || 'One guest' : i.group_id ? `Group: ${i.group_name}` : 'Everyone'}</td>
                   <td className="sticky-act"><div className="stack">
-                    <form id={fid} action={S.updateItineraryItem}><Hid eventId={e.id} tab="itinerary" id={i.id} /><Act k="save" /></form>
+                    <form id={fid} action={S.updateItineraryItem}><Hid eventId={e.id} tab="itinerary" id={i.id} /><RowEdit /></form>
                     <form action={S.deleteItineraryItem}><Hid eventId={e.id} tab="itinerary" id={i.id} /><Act k="remove" /></form>
                   </div></td>
                 </tr>

@@ -1,5 +1,6 @@
 import EventFrame, { Hid, loadAdminEvent } from '@/components/EventFrame.js';
 import Act from '@/components/Act.js';
+import RowEdit from '@/components/RowEdit.js';
 import * as A from '@/app/actions/admin.js';
 import { can } from '@/lib/permissions.js';
 import { db } from '@/lib/db.js';
@@ -42,7 +43,7 @@ export default async function FeedbackTab({ params, searchParams }) {
                       <td><input form={fid} name="prompt" defaultValue={q.prompt} /></td>
                       <td className="muted small">{q.kind === 'rating' ? 'Rating 1–5' : 'Free text'}</td>
                       <td className="sticky-act"><div className="stack">
-                        <form id={fid} action={A.updateFeedbackQuestion}><Hid eventId={e.id} tab="feedback" id={q.id} /><Act k="save" /></form>
+                        <form id={fid} action={A.updateFeedbackQuestion}><Hid eventId={e.id} tab="feedback" id={q.id} /><RowEdit /></form>
                         <form action={A.deleteFeedbackQuestion}><Hid eventId={e.id} tab="feedback" id={q.id} /><Act k="remove" /></form>
                       </div></td>
                     </tr>

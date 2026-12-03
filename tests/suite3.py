@@ -118,11 +118,11 @@ T('attendee sees own flight', '6E 2145' in pg or 'IndiGo' in pg)
 T('attendee sees hotel', 'Hotel Rajmahal' in pg)
 T('group coach scoping', ('Group A coach' in pg) != ('Group B coach' in pg), 'both or neither coach shown')
 tr=f'/admin/events/{slug}/travel'
-T('travel page lists booking', 'IndiGo' in sa.get(tr).text)
+T('travel page lists booking', 'IndiGo' in sa.get(tr+'?view=flight').text)
 T('staff cannot travel', st.get(tr).status_code in (302,307))
 # update flight status -> delayed
-f=sa.find(tr,{'kind':'flight','provider':'IndiGo'})
-r=sa.s.post(B+tr,files={f[0]:(None,''),**{k:(None,v) for k,v in {**f[1],'status':'delayed'}.items()}},allow_redirects=False)
+f=sa.find(tr+'?view=flight',{'kind':'flight','provider':'IndiGo'})
+r=sa.s.post(B+tr+'?view=flight',files={f[0]:(None,''),**{k:(None,v) for k,v in {**f[1],'status':'delayed'}.items()}},allow_redirects=False)
 T('flight marked delayed', 'delayed' in at.get(f'/portal/{slug}').text.lower())
 
 # ---- 4. Contacts: groups, whatsapp, escalation

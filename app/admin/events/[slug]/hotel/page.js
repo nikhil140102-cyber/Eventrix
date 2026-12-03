@@ -1,5 +1,6 @@
 import EventFrame, { Hid, loadAdminEvent } from '@/components/EventFrame.js';
 import Act from '@/components/Act.js';
+import RowEdit from '@/components/RowEdit.js';
 import * as T from '@/app/actions/travel.js';
 import { db } from '@/lib/db.js';
 import { inr } from '@/lib/money.js';
@@ -50,7 +51,7 @@ export default async function HotelTab({ params, searchParams }) {
         <td style={{ minWidth: 150 }}><input form={fid} name="notes" defaultValue={r.notes} aria-label="Notes" /></td>
         <td>{r.chosen ? <span className="chip st-done">Picked</span> : <span className="muted small">{low ? 'Lowest' : ''}</span>}</td>
         <td className="sticky-act"><div className="stack">
-          <form id={fid} action={T.updateOption}><Hid eventId={e.id} tab="hotel" id={r.id} /><input type="hidden" name="kind" value={r.kind} /><Act k="save" /></form>
+          <form id={fid} action={T.updateOption}><Hid eventId={e.id} tab="hotel" id={r.id} /><input type="hidden" name="kind" value={r.kind} /><RowEdit /></form>
           <form action={T.pickOption}><Hid eventId={e.id} tab="hotel" id={r.id} /><Act k={r.chosen ? 'picked' : 'pick'} /></form>
           <form action={T.deleteOption}><Hid eventId={e.id} tab="hotel" id={r.id} /><Act k="remove" /></form>
         </div></td>

@@ -63,7 +63,7 @@ export async function assignOption(formData) {
   const optId = str(formData, 'option_id');
   const opt = isUuid(optId) ? await db.one('select * from travel_options where id = $1 and event_id = $2', [optId, e.id]) : null;
   const ids = formData.getAll('user_id').map(String).filter(isUuid).slice(0, 300);
-  const back = (p) => url(`/admin/events/${e.slug}/travel`, p);
+  const back = (p) => url(`/admin/events/${e.slug}/travel`, { ...p, ...(opt && ['flight', 'hotel'].includes(opt.kind) ? { view: opt.kind } : {}) });
   if (!opt || ids.length === 0) redirect(back({ error: 'Choose a flight or hotel and at least one guest.' }));
   const people = await db.rows(
     `select distinct u.id, u.full_name, u.email from registrations r join users u on u.id = r.user_id

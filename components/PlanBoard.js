@@ -124,7 +124,7 @@ export default async function PlanBoard({ params, searchParams, mode = 'plan' })
                       <form action={A.toggleTask}><Hid eventId={e.id} tab={tabVal} id={t.id} /><button className={`check${t.done ? ' on' : ''}`} aria-label={t.done ? 'Mark as not done' : 'Mark as done'}>{t.done ? '✓' : ''}</button></form>
                       <input form={tf} name="title" defaultValue={t.title} className="task-title" aria-label="Task" />
                       <IconSelect kind="status" form={tf} name="status" defaultValue={t.status} options={TASK_STATUS} label="Status" />
-                      {isList ? <input form={tf} name="depends_on" type="hidden" defaultValue={t.depends_on} /> : <input form={tf} name="depends_on" defaultValue={t.depends_on} aria-label="Depends on" placeholder="Depends on" title="Depends on (client, vendor...)" className="task-dep dep-box" />}
+                      {isList ? <input form={tf} name="depends_on" type="hidden" defaultValue={t.depends_on} /> : <input form={tf} name="depends_on" defaultValue={t.depends_on} aria-label="Dependency" placeholder="Dependency" title="Dependency (client, vendor...)" className="task-dep dep-box" />}
                       <span className="dep who-in" title="Managed by (a person or a team)"><Person /><input form={tf} name="owner" defaultValue={t.owner} aria-label="Managed by" placeholder="Managed by" className="task-dep" /></span>
                       <DateSelect form={tf} name="due_on" defaultValue={day(t.due_on)} late={!!late} />
                       <form id={tf} action={A.updateTask}><Hid eventId={e.id} tab={tabVal} id={t.id} /><button className="small secondary ib" aria-label="Save task" title="Save task"><Save /></button></form>
@@ -139,7 +139,7 @@ export default async function PlanBoard({ params, searchParams, mode = 'plan' })
                   <Hid eventId={e.id} tab={tabVal} extra={{ stage_id: s.id }} />
                   <span className="check ghost">+</span>
                   <input name="title" placeholder="Add a task" aria-label="New task" required className="task-title" />
-                  {isList ? null : <input name="depends_on" aria-label="Depends on" placeholder="Depends on" title="Depends on (client, vendor...)" className="task-dep dep-box" />}
+                  {isList ? null : <input name="depends_on" aria-label="Dependency" placeholder="Dependency" title="Dependency (client, vendor...)" className="task-dep dep-box" />}
                   <span className="dep who-in" title="Managed by (a person or a team)"><Person /><input name="owner" aria-label="Managed by" placeholder="Managed by" className="task-dep" /></span>
                   <DateSelect name="due_on" defaultValue="" />
                   <button className="small ib" aria-label="Add task" title="Add task"><Plus /></button>

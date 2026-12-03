@@ -1,5 +1,6 @@
 import EventFrame, { Hid, loadAdminEvent } from '@/components/EventFrame.js';
 import Act from '@/components/Act.js';
+import RowEdit from '@/components/RowEdit.js';
 import * as A from '@/app/actions/admin.js';
 import * as S from '@/app/actions/setup.js';
 import { db } from '@/lib/db.js';
@@ -40,7 +41,7 @@ export default async function ContactsTab({ params, searchParams }) {
                   <td>{groupSelect('group_id', fid, c.group_id)}</td>
                   <td><label className="tog"><input form={fid} type="checkbox" name="is_escalation" defaultChecked={c.is_escalation} /><i /></label></td>
                   <td className="sticky-act"><div className="stack">
-                    <form id={fid} action={A.updateContact}><Hid eventId={e.id} tab="contacts" id={c.id} /><Act k="save" /></form>
+                    <form id={fid} action={A.updateContact}><Hid eventId={e.id} tab="contacts" id={c.id} /><RowEdit /></form>
                     <form action={A.deleteContact}><Hid eventId={e.id} tab="contacts" id={c.id} /><Act k="remove" /></form>
                   </div></td>
                 </tr>
@@ -78,7 +79,7 @@ export default async function ContactsTab({ params, searchParams }) {
                   <td><input form={fid} name="name" defaultValue={g.name} style={{ fontWeight: 600 }} /></td>
                   <td>{g.guests}</td>
                   <td className="sticky-act"><div className="stack">
-                    <form id={fid} action={S.renameGroup}><Hid eventId={e.id} tab="contacts" id={g.id} /><Act k="save" /></form>
+                    <form id={fid} action={S.renameGroup}><Hid eventId={e.id} tab="contacts" id={g.id} /><RowEdit /></form>
                     <form action={S.deleteGroup}><Hid eventId={e.id} tab="contacts" id={g.id} /><Act k="remove" /></form>
                   </div></td>
                 </tr>

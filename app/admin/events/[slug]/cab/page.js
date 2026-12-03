@@ -1,5 +1,6 @@
 import EventFrame, { Hid, loadAdminEvent } from '@/components/EventFrame.js';
 import Act from '@/components/Act.js';
+import RowEdit from '@/components/RowEdit.js';
 import CabTools from '@/components/CabTools.js';
 import * as T from '@/app/actions/travel.js';
 import { db } from '@/lib/db.js';
@@ -41,7 +42,7 @@ export default async function CabTab({ params, searchParams }) {
                   <td style={{ minWidth: 200 }}><input form={fid} name="drop_address" defaultValue={g.drop_address} aria-label="Drop address" /></td>
                   <td style={{ minWidth: 160 }}><input form={fid} name="cab_remarks" defaultValue={g.cab_remarks} aria-label="Remarks" /></td>
                   <td className="sticky-act no-print"><div className="stack">
-                    <form id={fid} action={T.saveCabGuest}><Hid eventId={e.id} tab="cab" id={g.id} /><Act k="save" /></form>
+                    <form id={fid} action={T.saveCabGuest}><Hid eventId={e.id} tab="cab" id={g.id} /><RowEdit /></form>
                     <form action={T.removeFromCabList}><Hid eventId={e.id} tab="cab" id={g.id} /><Act k="remove" /></form>
                   </div></td>
                 </tr>
@@ -81,7 +82,7 @@ export default async function CabTab({ params, searchParams }) {
                   <td><input form={fid} name="book_before" type="date" defaultValue={day(q.book_before)} aria-label="Book before" /></td>
                   <td style={{ minWidth: 150 }}><input form={fid} name="remarks" defaultValue={q.remarks} aria-label="Remarks" /></td>
                   <td className="sticky-act"><div className="stack">
-                    <form id={fid} action={T.updateQuote}><Hid eventId={e.id} tab="cab" id={q.id} /><Act k="save" /></form>
+                    <form id={fid} action={T.updateQuote}><Hid eventId={e.id} tab="cab" id={q.id} /><RowEdit /></form>
                     <form action={T.pickQuote}><Hid eventId={e.id} tab="cab" id={q.id} /><Act k={q.chosen ? 'picked' : 'pick'} /></form>
                     <form action={T.deleteQuote}><Hid eventId={e.id} tab="cab" id={q.id} /><Act k="remove" /></form>
                   </div></td>
