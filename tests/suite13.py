@@ -55,7 +55,7 @@ r=send(ad,M+'/setup',sfm,{'f_flight':'on','f_hotel':'on','f_cab':'on'}); T('modu
 pt=ad.get(M+'/plan').text
 T('their tasks appear', 'Compare hotel and flight options' in pt and 'Get cab quotes' in pt and tot(pt)=='17', tot(pt))
 itp=ad.get(M+'/itinerary').text.replace('<!-- -->','')
-T('Hotel and Cab pages appear in the Itinerary menu', 'Flight &amp; hotel options' in itp and '>Cab<' in itp and '>Stay &amp; hotel<' in itp)
+T('Hotel and Cab pages appear in the Itinerary menu', '>Flight &amp; hotel options<' not in itp and '>Cab list &amp; quotes<' not in itp and '>Cab<' in itp and '>Stay &amp; hotel<' in itp)
 
 # ---- hotel and flight options
 H=M+'/hotel'

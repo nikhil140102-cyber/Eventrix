@@ -8,13 +8,16 @@ import { db } from '@/lib/db.js';
 import { fmt, whereText } from '@/lib/format.js';
 import { toggleArrival, scanArrival } from '@/app/actions/staff.js';
 import QrScanner from '@/components/QrScanner.js';
+import EntryModal from '@/components/EntryModal.js';
+import { Field, Fields } from '@/components/EntryField.js';
+import { editDeskPerson, addWalkIn } from '@/app/actions/reception.js';
 
 export const dynamic = 'force-dynamic';
 
 const SHOWS = [['all', 'Everyone'], ['todo', 'Still to arrive'], ['in', 'Arrived'], ['guest', 'Guests'], ['host', 'Hosts']];
 
 // The welcome desk on the event day: every guest and host of the event, one big button each to mark them arrived.
-// Only names, companies and designations are shown here, no emails or phone numbers.
+// Only names, companies and designations are shown here, no emails or phone numbers. People with the reception.edit permission can also edit the list.
 export default async function ReceptionEvent({ params, searchParams }) {
   const { slug } = await params;
   const sp = await searchParams;
@@ -23,6 +26,8 @@ export default async function ReceptionEvent({ params, searchParams }) {
   if (!event) notFound();
   if (!(await can(user.id, 'reception.desk', event.id))) redirect('/forbidden');
 
+  // Only people with the reception.edit permission (Super Admin, Owner, Admin, Event manager, Reception desk) can change the list.
+  const canEdit = await can(user.id, 'reception.edit', event.id);
   const q = String(sp.q || '').trim().slice(0, 80);
   const show = SHOWS.some(([k]) => k === sp.show) ? sp.show : 'all';
   const everyone = await db.rows(
@@ -38,6 +43,21 @@ export default async function ReceptionEvent({ params, searchParams }) {
   const rows = everyone.filter((g) => (show === 'todo' ? g.status !== 'attended' : show === 'in' ? g.status === 'attended' : show === 'guest' ? g.side === 'guest' : show === 'host' ? g.side === 'host' : true));
   const here = `/reception/${event.slug}`;
   const href = (s) => `${here}?${new URLSearchParams({ ...(q ? { q } : {}), show: s })}`;
+
+  const keep = (<><input type="hidden" name="slug" value={event.slug} /><input type="hidden" name="q" value={q} /><input type="hidden" name="show" value={show} /></>);
+  const fieldsFor = (g, pre) => (
+    <Fields>
+      <Field id={`${pre}-name`} label="Name" wide><input id={`${pre}-name`} name="full_name" required defaultValue={g?.full_name || ''} /></Field>
+      <Field id={`${pre}-co`} label="Company"><input id={`${pre}-co`} name="company" defaultValue={g?.company || ''} /></Field>
+      <Field id={`${pre}-des`} label="Designation"><input id={`${pre}-des`} name="designation" defaultValue={g?.designation || ''} /></Field>
+      <Field id={`${pre}-side`} label="Type"><select id={`${pre}-side`} name="side" defaultValue={g?.side === 'host' ? 'host' : 'guest'}><option value="guest">Guest</option><option value="host">Host</option></select></Field>
+      {g ? (
+        <Field id={`${pre}-arr`} label="Arrival"><select id={`${pre}-arr`} name="arrival" defaultValue={g.status === 'attended' ? 'arrived' : g.status === 'not_attended' ? 'not_attended' : 'expected'}><option value="expected">Expected</option><option value="arrived">Arrived</option><option value="not_attended">Not attending</option></select></Field>
+      ) : (
+        <div className="modal-field tick"><label htmlFor={`${pre}-in`}><input id={`${pre}-in`} type="checkbox" name="arrived" defaultChecked /> Mark as arrived now</label></div>
+      )}
+    </Fields>
+  );
 
   return (
     <Dash active={`event:${event.slug}`}>
@@ -58,7 +78,15 @@ export default async function ReceptionEvent({ params, searchParams }) {
           <button className="secondary small" style={{ marginTop: 0 }}>Search</button>
           {q ? <Link className="muted small" href={href(show).replace(/q=[^&]*&?/, '')}>Clear</Link> : null}
         </form>
-        <div className="chips-row no-print">{SHOWS.map(([k, l]) => <Link key={k} href={href(k)} className={`chip-link${show === k ? ' act' : ''}`}>{l}</Link>)}</div>
+        <div className="chips-row no-print">{SHOWS.map(([k, l]) => <Link key={k} href={href(k)} className={`chip-link${show === k ? ' act' : ''}`}>{l}</Link>)}
+          {canEdit ? (
+            <span style={{ marginLeft: 'auto' }}>
+              <EntryModal title="Add a walk-in" formId="walk-in" label="Add a walk-in" saveLabel="Add">
+                <form id="walk-in" action={addWalkIn}>{keep}{fieldsFor(null, 'walk-in')}</form>
+              </EntryModal>
+            </span>
+          ) : null}
+        </div>
         <table className="tbl-pad desk">
           <thead><tr><th>Name</th><th>Company</th><th>Type</th><th className="right" /></tr></thead>
           <tbody>{rows.map((g) => (
@@ -66,14 +94,19 @@ export default async function ReceptionEvent({ params, searchParams }) {
               <td><b>{g.full_name}</b>{g.designation ? <div className="muted small">{g.designation}</div> : null}</td>
               <td className="muted">{g.company}</td>
               <td><Badge tone={g.side === 'host' ? 'indigo' : 'grey'}>{g.side === 'host' ? 'Host' : 'Guest'}</Badge></td>
-              <td className="right">
+              <td className="right"><div className="row" style={{ justifyContent: 'flex-end', gap: 8 }}>
                 {g.status === 'not_attended' ? <span className="muted small">Marked not attending</span> : (
                   <form action={toggleArrival}>
                     <input type="hidden" name="id" value={g.id} /><input type="hidden" name="return_to" value={here} /><input type="hidden" name="q" value={q} /><input type="hidden" name="show" value={show} />
                     <button className={`desk-btn${g.status === 'attended' ? ' secondary' : ''}`}>{g.status === 'attended' ? '✓ Arrived · Undo' : 'Mark arrived'}</button>
                   </form>
                 )}
-              </td>
+                {canEdit ? (
+                  <EntryModal trigger="edit" title={`Edit: ${g.full_name}`} formId={`dg-${g.id}`}>
+                    <form id={`dg-${g.id}`} action={editDeskPerson}><input type="hidden" name="id" value={g.id} />{keep}{fieldsFor(g, `dg-${g.id}`)}</form>
+                  </EntryModal>
+                ) : null}
+              </div></td>
             </tr>
           ))}</tbody>
         </table>

@@ -116,7 +116,7 @@ r=rc.s.post(B+'/reception/demo-summit-2027',files={und[0]:(None,''),**{k:(None,s
 d3=rc.get('/reception/demo-summit-2027').text
 T('undo works', tgt[1]['id'] not in und_ids(d3))
 qf=rc.get('/reception/demo-summit-2027?q=zzzz-nobody').text; T('search with no match', 'No one matches' in qf)
-fh=rc.get('/reception/demo-summit-2027?show=host').text; T('filter hosts', 'Hosts' in fh and fh.count('>Guest<')==0)
+fh=rc.get('/reception/demo-summit-2027?show=host').text; T('filter hosts', 'Hosts' in fh and fh.count('>Guest</span>')==0)
 # someone else's check-in: staff and attendee cannot use the reception action
 r=st.s.post(B+'/reception/demo-summit-2027',files={tgt[0]:(None,''),**{k:(None,str(v)) for k,v in tgt[1].items()}},allow_redirects=False)
 st_ok = st.get('/reception/demo-summit-2027').status_code==200
@@ -483,4 +483,35 @@ add=rg.split('Add a registration')[1].split('</form>')[0]
 T('registrations offer only pending, waitlisted, confirmed', re.findall(r'<option[^>]*>([a-z]+)</option>',add.split('a_status')[-1].split('</select>')[0])==['pending','waitlisted','confirmed'] and all(x not in add for x in ('>cancelled<','>attended<','>rejected<')))
 T('plan date boxes are compact', 'class="df ' in ad.get(D+'/plan').text and 'mm/dd/yyyy' not in ad.get(D+'/plan').text)
 T('budget stat cards stay hidden', '<span>Vendors</span>' not in ad.get('/admin/budget').text)
+
+# ---- reception desk: edit the list (Super Admin, Owner/Admin, Event manager and Reception only)
+R='/reception/demo-summit-2027'
+
+dk=rc.get(R).text
+T('reception sees edit buttons and Add a walk-in', 'Add a walk-in' in dk and dk.count('aria-label="Edit"')>3)
+edf=[f for f in rc.forms(R) if 'arrival' in f[1] and 'full_name' in f[1] and f[1].get('id')]
+T('desk edit form has name, company, designation, type, arrival', bool(edf) and all(k in edf[0][1] for k in ('company','designation','side','arrival')))
+f0=edf[0]; gid=f0[1]['id']
+r=send(rc,R,f0,{'full_name':'Renamed At Desk','company':'Desk Co','designation':'Lead','side':'host','arrival':'arrived'})
+T('reception edits a person', 'saved' in loc(r), loc(r))
+dk=rc.get(R).text
+T('edited details and arrival show on the desk', 'Renamed At Desk' in dk and 'Desk Co' in dk and 'Arrived' in dk)
+T('the hosts list shows the same change', 'Renamed At Desk' in ad.get(D+'/hosts').text or 'Renamed At Desk' in ad.get(G).text)
+r=send(rc,R,f0,{'full_name':' ','arrival':'expected'}); T('a blank name is refused', 'needs a name' in loc(r), loc(r))
+send(rc,R,f0,{'full_name':'Renamed At Desk','arrival':'expected'})
+T('arrival can be set back to expected', gid in rc.get(R).text and 'Mark arrived' in rc.get(R).text)
+wf=[f for f in rc.forms(R) if 'arrived' in f[1] or ('full_name' in f[1] and 'arrival' not in f[1] and 'id' not in f[1])]
+wf=[f for f in rc.forms(R) if 'full_name' in f[1] and 'arrival' not in f[1]]
+T('walk-in form is on the desk', bool(wf))
+r=send(rc,R,wf[0],{'full_name':'Walk In Wendy','company':'Street Inc','side':'guest','arrived':'on'}); T('walk-in added and marked arrived', 'added and marked as arrived' in loc(r), loc(r))
+r=send(rc,R,wf[0],{'full_name':'Later Larry','company':'','side':'guest','arrived':''}); T('walk-in added as expected only', 'Later Larry added.' in loc(r), loc(r))
+T('walk-ins are on the guest list', 'Walk In Wendy' in ad.get(G).text and 'Later Larry' in ad.get(G).text)
+# staff can mark arrivals but not edit the list
+sk=st.get(R); T('staff opens the desk', sk.status_code==200)
+T('staff sees no edit buttons or walk-in', 'Add a walk-in' not in sk.text and 'aria-label="Edit"' not in sk.text)
+r=send(st,R,f0,{'full_name':'Hacked'}); T('staff cannot post an edit', 'Hacked' not in ad.get(G).text and 'Hacked' not in rc.get(R).text, r.status_code)
+r=send(st,R,wf[0],{'full_name':'Hack Walkin'}); T('staff cannot add a walk-in', 'Hack Walkin' not in ad.get(G).text, r.status_code)
+for who in ('admin','owner','superadmin','eventmanager'):
+    x=C(); x.login(who+'@avacast.test'); T(who+' can edit at the desk', 'Add a walk-in' in x.get(R).text)
+r=send(at,R,f0,{'full_name':'Hacked2'}); T('attendee cannot post an edit', 'Hacked2' not in ad.get(G).text)
 print(f'PASSED {P} FAILED {F}')

@@ -254,3 +254,9 @@ Vercel limits: a request body can be about 4.5 MB, so uploads and imports are ca
 - One "Add an entry" button on the Cab, Flight and Stay & hotel pages. It first asks what you are adding: tick Cab, Flight and/or Stay and hotel (one, two or all three). The next step shows one set of fields for each ticked kind, with the guest or host chosen once at the top; Save adds all of them together. "Add an item" on Schedule works the same way with one pop-up.
 - Pop-ups now always cover the whole window and their fields always look like fields, also when opened from inside a table.
 - No new database migration in this patch (015 and 016 from patch 19 still apply).
+
+## Update 23 (patch 21)
+- Itinerary menu: "Flight & hotel options" and "Cab list & quotes" are no longer in the menu. They open from the buttons on the Flight, Stay & hotel and Cab pages.
+- Reception desk, edit the list during check-in: every row has a pencil to change the name, company, designation, type (guest or host) and arrival (expected, arrived, not attending), and "Add a walk-in" adds someone who is not on the list (optionally marked arrived at once). Only people with the new permission "Reception desk: edit the list during check-in" can do this: Super Admin, Owner, Admin, Event manager and the Reception desk role. Staff can still mark arrivals and scan passes but see no edit buttons, and the server refuses their edits. Roles & access shows the permission, so it can be given to other roles.
+- QR check-in is unchanged: scanning a pass (camera or handheld scanner) checks the person in straight away and shows "Checked in" on the desk.
+- Database: migration 017 gives the new permission to those roles when the app starts.

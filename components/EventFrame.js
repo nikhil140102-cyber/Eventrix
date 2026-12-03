@@ -28,13 +28,12 @@ const TABS = [
 
 // Cab, Flight and Hotel live inside the Itinerary tab. Their pages keep their own addresses; this is the menu that joins them to it.
 // [key, label, module that must be on, path under the event]
+// The Flight & hotel options page and the Cab list & quotes page are not in this menu; they open from the buttons on the Flight, Stay & hotel and Cab pages.
 const ITINERARY_MENU = [
   ['cab', 'Cab', 'cab', 'travel?view=cab'],
   ['flight', 'Flight', 'flight', 'travel?view=flight'],
   ['hotel', 'Stay & hotel', 'hotel', 'travel?view=hotel'],
   ['schedule', 'Schedule', 'itinerary', 'itinerary'],
-  ['options', 'Flight & hotel options', 'hotel_flight', 'hotel'],
-  ['cabs', 'Cab list & quotes', 'cab', 'cab'],
 ];
 // Pages that are reached from that menu, and the modules that allow them.
 const SUB_PAGES = { travel: ['cab', 'flight', 'hotel'], hotel: ['hotel_flight'], cab: ['cab'] };
