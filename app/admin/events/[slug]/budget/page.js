@@ -38,7 +38,7 @@ export default async function BudgetTab({ params, searchParams }) {
     <EventFrame event={e} tab="budget" sp={sp}>
       <div className="grid stats">
         <Stat value={rupees(sum.budget) || '₹0'} label="Event budget" note="what the client pays" />
-        <Stat value={`₹${inr(sum.estimate)}`} label="Estimated spend" note={`₹${inr(sum.immediate)} now, ₹${inr(sum.later)} later`} />
+        <Stat value={`₹${inr(sum.estimate)}`} label="Estimated spend" note={`₹${inr(sum.immediate)} advance paid, ₹${inr(sum.later)} remaining`} />
         <Stat value={`₹${inr(sum.spent)}`} label="Spent so far" note={`GST with input ₹${inr(sum.gst)}`} />
         <Stat value={`${sum.profit < 0 ? '-' : ''}₹${inr(Math.abs(sum.profit))}`} label="Gross profit" tone={sum.profit < 0 ? 'red' : undefined} note="budget less spent, minus GST with input" />
       </div>
@@ -54,19 +54,19 @@ export default async function BudgetTab({ params, searchParams }) {
       </form>
 
       <div className="card tight">
-        <div className="toolbar"><b>Estimated budget</b><span className="muted small">What you expect to spend on each item, and how much money is needed straight away and later.</span>
+        <div className="toolbar"><b>Estimated budget</b><span className="muted small">What you expect to spend on each item: the advance already paid, the payment still due, and the total.</span>
           {manage && lines.length === 0 ? <form action={B.loadStandardLines}><Hid eventId={e.id} tab="budget" /><button className="small secondary" style={{ marginTop: 0 }}>Add the usual items</button></form> : null}
         </div>
         <table className="tbl-pad sticky-first">
-          <thead><tr><th>Item</th><th className="num">Needed now</th><th className="num">Needed later</th><th className="num">Total</th><th>Paid by</th>{manage ? <th className="sticky-act">Actions</th> : null}</tr></thead>
+          <thead><tr><th>Item</th><th className="num">Advance paid</th><th className="num">Remaining due</th><th className="num">Total</th><th>Paid by</th>{manage ? <th className="sticky-act">Actions</th> : null}</tr></thead>
           <tbody>
             {lines.map((l) => {
               const fid = `l-${l.id}`;
               return (
                 <tr key={l.id}>
                   <td style={{ minWidth: 190 }}><input form={fid} name="item" defaultValue={l.item} disabled={dis} aria-label="Item" style={{ fontWeight: 600 }} /></td>
-                  <td className="num"><input form={fid} name="immediate" inputMode="decimal" defaultValue={num(l.immediate)} disabled={dis} aria-label="Needed now" style={{ textAlign: 'right', width: 120 }} /></td>
-                  <td className="num"><input form={fid} name="later" inputMode="decimal" defaultValue={num(l.later)} disabled={dis} aria-label="Needed later" style={{ textAlign: 'right', width: 120 }} /></td>
+                  <td className="num"><input form={fid} name="immediate" inputMode="decimal" defaultValue={num(l.immediate)} disabled={dis} aria-label="Advance paid" style={{ textAlign: 'right', width: 120 }} /></td>
+                  <td className="num"><input form={fid} name="later" inputMode="decimal" defaultValue={num(l.later)} disabled={dis} aria-label="Remaining due" style={{ textAlign: 'right', width: 120 }} /></td>
                   <td className="num"><b>{inr(Number(l.immediate) + Number(l.later))}</b></td>
                   <td><input form={fid} name="payment_mode" list="modes" defaultValue={l.payment_mode} disabled={dis} aria-label="Payment mode" style={{ width: 130 }} /></td>
                   {manage ? (
@@ -87,8 +87,8 @@ export default async function BudgetTab({ params, searchParams }) {
             <Hid eventId={e.id} tab="budget" />
             <div className="form-grid">
               <div><label htmlFor="li">Item</label><input id="li" name="item" required placeholder="Photographer" list="cats" /></div>
-              <div><label htmlFor="lim">Needed now (₹)</label><input id="lim" name="immediate" inputMode="decimal" /></div>
-              <div><label htmlFor="lat">Needed later (₹)</label><input id="lat" name="later" inputMode="decimal" /></div>
+              <div><label htmlFor="lim">Advance paid (₹)</label><input id="lim" name="immediate" inputMode="decimal" /></div>
+              <div><label htmlFor="lat">Remaining due (₹)</label><input id="lat" name="later" inputMode="decimal" /></div>
               <div><label htmlFor="lpm">Paid by</label><input id="lpm" name="payment_mode" list="modes" placeholder="CC, Cash/UPI, Bank Transfer" /></div>
             </div>
             <button className="small">Add line</button>
@@ -110,7 +110,7 @@ export default async function BudgetTab({ params, searchParams }) {
                     return mine.length ? <optgroup key={t.key} label={t.label}>{mine.map((v) => <option key={v.id} value={v.id}>{[v.category, v.vendor, v.description].filter(Boolean).join(' · ')} · ₹{inr(v.amount)}{v.unit ? ` ${v.unit}` : ''}</option>)}</optgroup> : null;
                   })}
                 </select></div>
-              <div><label htmlFor="pw">Needed</label><select id="pw" name="when" defaultValue="now"><option value="now">Now (immediate)</option><option value="later">Later</option></select></div>
+              <div><label htmlFor="pw">Add it as</label><select id="pw" name="when" defaultValue="now"><option value="now">Advance paid</option><option value="later">Remaining due</option></select></div>
             </div>
           )}
           {quotes.length ? <button className="small">Add to the estimate</button> : null}

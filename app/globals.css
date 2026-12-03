@@ -22,7 +22,7 @@ p { margin: 0 0 .6rem; }
 @keyframes growx { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes growy { from { transform: scaleY(0); } to { transform: scaleY(1); } }
 @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
-.page, .wrap { animation: fade .25s ease both; }
+.page, .wrap { animation: fade .25s ease; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
 /* ---------- App frame ---------- */
@@ -407,7 +407,7 @@ body { background: radial-gradient(1200px 500px at 85% -10%, rgba(79,70,229,.07)
 .nav.act { background: linear-gradient(135deg, var(--accent), var(--accent-d)); color: #fff; box-shadow: 0 6px 16px -6px rgba(79,70,229,.55); transform: none; }
 .nav.act .ic { opacity: 1; }
 .top { backdrop-filter: saturate(1.4) blur(10px); background: rgba(246,243,236,.86); }
-.card { border-radius: var(--r); box-shadow: var(--shadow-sm); transition: box-shadow .2s, transform .2s; animation: rise .35s ease both; }
+.card { border-radius: var(--r); box-shadow: var(--shadow-sm); transition: box-shadow .2s, transform .2s; animation: rise .35s ease; }
 .card:hover { box-shadow: var(--shadow); }
 .stat, .mini { border-radius: var(--r); box-shadow: var(--shadow-sm); transition: transform .2s, box-shadow .2s; }
 .stat:hover, .mini:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
@@ -698,3 +698,24 @@ td .df { background: transparent; border-color: transparent; padding: .38rem .45
 .modal-field.tick { display: flex; align-items: center; gap: 10px; align-self: end; min-height: 42px; }
 .modal-field.tick input[type=checkbox] { appearance: auto; -webkit-appearance: checkbox; flex: none; width: 18px !important; height: 18px; margin: 0; padding: 0; border: 0; box-shadow: none; background: none; accent-color: var(--accent, #4a3fe0); cursor: pointer; }
 .modal-field.tick label { flex: 0 1 auto; margin: 0; white-space: nowrap; cursor: pointer; font-weight: 600; }
+
+/* Add / edit entry pop-ups (components/EntryModal.js) and the plain read-only tables they sit beside. */
+.add-btn { display: inline-flex; align-items: center; gap: 6px; margin-top: 0; }
+.modal-body { padding: 4px 0 8px; max-height: 62vh; overflow-y: auto; }
+.modal-body h3 { margin: 14px 0 6px; font-size: .95rem; }
+.modal-body .modal-field input, .modal-body .modal-field select, .modal-body .modal-field textarea { width: 100%; }
+.entry-tbl td { vertical-align: top; }
+.entry-tbl td .sub { display: block; font-size: .8rem; color: var(--muted); margin-top: 2px; }
+.entry-tbl td.when { white-space: normal; min-width: 124px; }
+.entry-tbl .sticky-act .stack { flex-direction: row; gap: 6px; }
+.entry-tbl td.wraps { max-width: 260px; overflow-wrap: anywhere; }
+.trip-set { border: 1px solid var(--line); border-radius: 12px; padding: 8px 14px 12px; margin: 14px 0 0; min-width: 0; }
+.trip-set legend { display: inline-flex; align-items: center; gap: 6px; padding: 0 8px; font-weight: 700; font-size: .9rem; }
+.modal .fgrid { grid-template-columns: 1fr; }
+/* A pop-up opened from inside a card or page must cover the whole window. An animation that keeps filling a transform makes that card the
+   place "fixed" boxes are measured from (so the pop-up was cut to the card). The entry animations therefore do not keep their end state. */
+/* Fields inside a pop-up always look like fields, even when the pop-up sits inside a table cell. */
+.modal .modal-field input:not([type=checkbox]):not([type=hidden]), .modal .modal-field select, .modal .modal-field textarea { border: 1px solid var(--line2); background: #fff; padding: .5rem .6rem; font-size: .92rem; width: 100%; min-width: 0; color: var(--ink); }
+.modal .modal-field input:not([type=checkbox]):not([type=hidden]):focus, .modal .modal-field select:focus, .modal .modal-field textarea:focus { border-color: var(--accent); }
+.modal .modal-field input.df-input { border: 1px solid var(--line2); }
+.card.tight table.entry-tbl { width: 100%; min-width: 0; }

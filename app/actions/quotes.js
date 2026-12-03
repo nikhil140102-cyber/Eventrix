@@ -74,5 +74,5 @@ export async function addQuoteToEvent(formData) {
     [e.id, item, later ? 0 : q.amount, later ? q.amount : 0, q.id]
   );
   await audit(db, user.id, 'budget.line_from_quote', 'event', e.id, { quote: q.id });
-  redirect(to({ notice: `${item} added to the estimate (${later ? 'needed later' : 'needed now'}). Change the amounts below if needed.` }));
+  redirect(to({ notice: `${item} added to the estimate (${later ? 'remaining due' : 'advance paid'}). Change the amounts below if needed.` }));
 }

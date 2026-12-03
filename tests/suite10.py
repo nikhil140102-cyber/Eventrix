@@ -11,7 +11,7 @@ E='/admin/events/demo-summit-2027'
 D=E+'/documents'
 pg=ad.get(D); T('Documents tab opens', pg.status_code==200, pg.status_code)
 t=pg.text.replace('<!-- -->','')
-T('has the Document drop-down, Link, Upload and Checked columns', all(x in t for x in ('<th>Document</th>','<th>Link</th>','<th>Upload</th>','Checked</th>')))
+T('has the Document drop-down, Link, Upload and Checked columns (no Agreed box)', all(x in t for x in ('<th>Document</th>','<th>Link</th>','<th>Upload</th>','Pre-check-in done</th>')))
 ups=[x for x in ad.forms(D) if 'doc_type' in x[1] and 'guest_id' in x[1]]
 T('one upload form per confirmed guest', len(ups)>=5, len(ups))
 k,fields,_=ups[0]
@@ -23,7 +23,7 @@ def up(fields,**o):
     if o.get('verified'): fl['verified']=(None,'on')
     fl['file']=(o.get('name','id.png'),o.get('data',png),'image/png')
     return ad.s.post(B+D,files=fl,allow_redirects=False)
-r=up(fields,consent=False); T('no consent refused', 'agreed' in loc(r), loc(r))
+r=up(fields,consent=False,drop=['consent']); T('no consent refused', 'agreed' in loc(r), loc(r))
 r=up(fields,data=b'MZ\x90\x00'+b'\x00'*50,name='x.exe'); T('exe refused', 'PDF, JPG or PNG' in loc(r), loc(r))
 r=up(fields); T('team upload ok', 'PAN uploaded' in loc(r), loc(r))
 t=ad.get(D).text.replace('<!-- -->',''); T('shows with uploaded status and View link', 'id.png' in t and re.search(r'href="/documents/[0-9a-f-]{36}"',t) is not None)

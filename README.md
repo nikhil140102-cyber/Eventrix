@@ -245,3 +245,12 @@ Vercel limits: a request body can be about 4.5 MB, so uploads and imports are ca
 - Plan and Checklist stage cards: the priority flag, stage due date and order box are hidden (their values are kept, so saving a stage changes nothing else). The Edit pop-up's tick box (Needs a cab) is aligned and readable.
 - Database: migrations 015 (bookings, itinerary items and documents can belong to any guest or host) and 016 (the three switches) run by themselves when the app starts.
 
+
+## Update 22 (patch 20)
+- Budget (event): the column labels are now "Advance paid", "Remaining due" and "Total" (instead of Needed now / Needed later / Total). The amounts are the same.
+- Documents (event): the "Agreed" column is hidden (the value is kept) and the "Checked" column is renamed "Pre-check-in done".
+- Priority is hidden everywhere in the app: stage cards, the Add-a-stage form and the stage header. The stored priority values are unchanged.
+- Itinerary is split into separate pages, each a plain read-only table with a pencil (Edit pop-up) and a bin on every row: Cab, Flight, Stay & hotel and Schedule (plus Flight & hotel options and Cab list & quotes as before). The text no longer overlaps.
+- One "Add an entry" button on the Cab, Flight and Stay & hotel pages. It first asks what you are adding: tick Cab, Flight and/or Stay and hotel (one, two or all three). The next step shows one set of fields for each ticked kind, with the guest or host chosen once at the top; Save adds all of them together. "Add an item" on Schedule works the same way with one pop-up.
+- Pop-ups now always cover the whole window and their fields always look like fields, also when opened from inside a table.
+- No new database migration in this patch (015 and 016 from patch 19 still apply).

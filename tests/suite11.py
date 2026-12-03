@@ -36,7 +36,7 @@ ad.s.post(B+E+'/setup',files={k:(None,''),**{a:(None,str(v)) for a,v in on.items
 nav=ad.get(E).text.replace('<!-- -->',''); nav=nav[nav.index('class="tabs"'):nav.index('</nav>')]
 T('tabs come back when switched on again', all(f'>{l}<' in nav for l in ['Itinerary','Contacts','Polls','Feedback','Documents','Budget']))
 itm=ad.get(E+'/itinerary').text.replace('<!-- -->','')
-T('Itinerary has the Cab, Flights, Hotels menu', all(f'>{l}<' in itm for l in ('Schedule','Cab','Flights','Hotels','Flight &amp; hotel options','Cab list &amp; quotes')) and 'class="subtabs"' in itm)
+T('Itinerary has the Cab, Flight, Stay menu', all(f'>{l}<' in itm for l in ('Schedule','Cab','Flight','Stay &amp; hotel','Flight &amp; hotel options','Cab list &amp; quotes')) and 'class="subtabs"' in itm)
 T('page works again', ad.s.get(B+E+'/polls',allow_redirects=False).status_code==200)
 # ---- public home page before login
 an=requests.Session()

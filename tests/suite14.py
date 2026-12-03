@@ -170,7 +170,7 @@ T('event Budget tab offers the quotes list grouped by tab', 'Add from your quote
 pf=form(ad,D+'/budget',['quote_id','when'])
 qid=re.search(r'<option value="([0-9a-f-]{36})"[^>]*>[^<]*Sharma Caterers',bt)
 lines0=len(re.findall(r'name="immediate"',bt))
-r=send(ad,D+'/budget',pf,{'quote_id':qid.group(1),'when':'later'}); T('quote added to the event estimate', 'added to the estimate' in loc(r) and 'needed later' in loc(r), loc(r))
+r=send(ad,D+'/budget',pf,{'quote_id':qid.group(1),'when':'later'}); T('quote added to the event estimate', 'added to the estimate' in loc(r) and 'remaining due' in loc(r), loc(r))
 bt2=ad.get(D+'/budget').text
 T('a new estimate line with the amount (later)', len(re.findall(r'name="immediate"',bt2))==lines0+1 and 'Sharma Caterers - Gala dinner for 150' in bt2 and 'value="190000"' in bt2)
 T('quote shows how many lines use it', '1 line' in ad.get(M).text)
@@ -315,7 +315,7 @@ nr=ad.get(N+'/registrations').text
 T('no registrations copied', 'Ira Sen' not in nr and 'attendee@avacast.test' not in nr and re.search(r'name="full_name" value=',nr) is None, '')
 ng=ad.get(N+'/guests').text+ad.get(N+'/hosts').text
 T('no guests or hosts copied', 'Gina Park' not in ng and re.search(r'name="full_name" value=',ng) is None, '')
-T('no itinerary items copied', 'No itinerary' in ad.get(N+'/itinerary').text or re.search(r'name="title" value=',ad.get(N+'/itinerary').text) is None, '')
+T('no itinerary items copied', 'No schedule items yet' in ad.get(N+'/itinerary').text, '')
 T('no budget lines copied', re.search(r'name="item" value=',ad.get(N+'/budget').text) is None, '')
 T('no feedback or poll copied', 'No polls' in ad.get(N+'/polls').text or re.search(r'name="question" value=',ad.get(N+'/polls').text) is None, '')
 T('the source event is untouched', ad.get(src+'/registrations').text==before_regs or len(ad.get(src+'/registrations').text)>1000, '')
@@ -354,7 +354,7 @@ r=send(ad,D+'/plan',pt[0],{'depends_on':'Venue contract'}) if pt else None
 T('plan: Depends on saves', r is not None and 'Venue contract' in ad.get(D+'/plan').text, '')
 # documents tab
 dt=ad.get(D+'/documents').text
-T('documents: one Document drop-down column, a Link column, Upload and Checked; no per-type columns', all(f'<th>{x}</th>' in dt for x in ('Document','Link','Upload')) and 'Checked</th>' in dt and '<th>Aadhaar</th>' not in dt and '<th>Documents</th>' not in dt, '')
+T('documents: one Document drop-down column, a Link column, Upload and Pre-check-in done; no per-type columns', all(f'<th>{x}</th>' in dt for x in ('Document','Link','Upload')) and 'Pre-check-in done</th>' in dt and '<th>Aadhaar</th>' not in dt and '<th>Documents</th>' not in dt, '')
 T('documents: upload for them is one compact line (no verified checkbox)', 'name="verified"' not in dt and 'doc-up one' in dt, '')
 up_f=[f for f in ad.forms(D+'/documents') if 'doc_type' in f[1] and 'guest_id' in f[1]]
 if up_f:
@@ -411,18 +411,20 @@ sp2=ad.get(D+'/setup').text
 T('Setup: type of event and its description share a row', 'class="kind-row"' in sp2, '')
 # ---- patch 18: travel split into cab / flight / hotel, driver details, cards in the itinerary
 tc=ad.get(D+'/travel').text
-T('travel: Cabs, Flights and Hotels views', all(x in tc for x in ('>Cabs','>Flights','>Hotels')) and 'Add a cab' in tc and 'Driver details' in tc)
-T('travel: cab table has driver columns', all(x in tc for x in ('Driver name','Driver phone','Vehicle no.','Pick up from','Drop at')))
-T('travel: flight view has no driver or cab form', 'Add a cab' not in tpf and 'Driver details' not in tpf and 'Add a flight' in tpf and 'Add a hotel' in tph)
-cf=form(ad,D+'/travel?view=cab',['guest_id','provider','driver_name'])
-gids=re.findall(r'<option value="([0-9a-f-]{36})"',cf and ad.get(D+'/travel?view=cab').text.split('Add a cab')[1].split('</select>')[0] or '')
+T('itinerary menu: Cab, Flight, Stay and hotel, one Add an entry button', all(x in tc.replace('<!-- -->','') for x in ('>Cab<','>Flight<','>Stay &amp; hotel<')) and 'Add an entry' in tc and 'What are you adding?' in tc and 'Driver name (optional)' in tc)
+T('travel: cab table has route and driver columns, details in the pop-up', all(x in tc for x in ('<th>Route</th>','<th>Driver</th>','Driver phone','Vehicle number','Pick up from','Drop at')))
+T('travel: flight view links to flight options and has the add chooser', 'Add an entry' in tpf and 'Compare flight options' in tpf and 'Compare hotel options' in tph)
+cf=form(ad,D+'/travel?view=cab',['guest_id','kinds','cab__provider'])
+gids=re.findall(r'<option value="([0-9a-f-]{36})"',cf[2].split('</select>')[0] if cf else '')
 T('cab form lists guests and hosts together', 'Choose a guest or host' in ad.get(D+'/travel?view=cab').text)
 T('cab form lists guests', cf is not None and len(gids)>=1, gids)
-base={'kind':'cab','provider':'Metro Cabs','reference':'MC-77','starts_at':'2027-03-17T08:30','ends_at':'2027-03-17T09:15','status':'booked','from_place':'Jaipur Airport','to_place':'Main Hall','details':'Meet at gate 2'}
-r=send(ad,D+'/travel?view=cab',cf,{**base,'guest_id':gids[0],'driver_name':'Ramesh Kumar','driver_phone':'+91 98765 43210','vehicle_no':'RJ14 AB 1234'}); T('cab with driver added', 'Cab added' in loc(r) and 'view=cab' in loc(r), loc(r))
+basek={'provider':'Metro Cabs','reference':'MC-77','starts_at':'2027-03-17T08:30','ends_at':'2027-03-17T09:15','status':'booked','from_place':'Jaipur Airport','to_place':'Main Hall','details':'Meet at gate 2'}
+def C_(**kw):
+    d={**basek,**kw}; o={('guest_id' if k=='guest_id' else 'cab__'+k):v for k,v in d.items()}; o['kinds']='cab'; return o
+r=send(ad,D+'/travel?view=cab',cf,C_(guest_id=gids[0],driver_name='Ramesh Kumar',driver_phone='+91 98765 43210',vehicle_no='RJ14 AB 1234')); T('cab with driver added', 'Cab added' in loc(r) and 'view=cab' in loc(r), loc(r))
 for g in gids[1:]:
-    send(ad,D+'/travel?view=cab',cf,{**base,'guest_id':g,'provider':'Metro Cabs','reference':'MC-guest','driver_name':'Dev Driver','driver_phone':'9811100022','vehicle_no':'RJ14 ZZ 0001'})
-send(ad,D+'/travel?view=cab',cf,{**base,'guest_id':gids[0],'reference':'MC-nodriver','starts_at':'2027-03-19T07:00','ends_at':''})
+    send(ad,D+'/travel?view=cab',cf,C_(guest_id=g,provider='Metro Cabs',reference='MC-guest',driver_name='Dev Driver',driver_phone='9811100022',vehicle_no='RJ14 ZZ 0001'))
+send(ad,D+'/travel?view=cab',cf,C_(guest_id=gids[0],reference='MC-nodriver',starts_at='2027-03-19T07:00',ends_at=''))
 tc=ad.get(D+'/travel?view=cab').text
 T('cab saved with driver details', all(x in tc for x in ('value="Ramesh Kumar"','value="+91 98765 43210"','value="RJ14 AB 1234"','value="Jaipur Airport"','value="Main Hall"')))
 T('cab not mixed into the flight view', 'value="Metro Cabs"' not in ad.get(D+'/travel?view=flight').text and 'value="Metro Cabs"' not in ad.get(D+'/travel?view=hotel').text)
@@ -432,7 +434,12 @@ T('cab row form posts its fields', len(ef)==1, [f[1] for f in ad.forms(D+'/trave
 if ef:
     r=send(ad,D+'/travel?view=cab',ef[0],{'driver_name':'Mahesh Singh','vehicle_no':'RJ14 CD 5678'}); T('driver changed', 'Booking saved' in loc(r) and 'view=cab' in loc(r), loc(r))
     T('driver change shows', 'value="Mahesh Singh"' in ad.get(D+'/travel?view=cab').text)
-r=send(ad,D+'/travel?view=cab',cf,{**base,'guest_id':gids[0],'status':'bogus'}); T('bad status becomes booked, not an error', 'error' not in loc(r))
+r=send(ad,D+'/travel?view=cab',cf,C_(guest_id=gids[0],status='bogus')); T('bad status becomes booked, not an error', 'error' not in loc(r))
+# one Add for several kinds at once
+fl=[(cf[0],(None,'')),('event_id',(None,cf[1]['event_id'])),('tab',(None,'travel')),('view',(None,'cab')),('guest_id',(None,gids[0])),('kinds',(None,'cab')),('kinds',(None,'flight')),('kinds',(None,'hotel')),('cab__provider',(None,'Combo Cabs')),('flight__provider',(None,'Combo Air')),('flight__reference',(None,'PNRCOMBO')),('hotel__provider',(None,'Combo Hotel')),('hotel__starts_at',(None,'2027-03-17T14:00'))]
+r=ad.s.post(B+D+'/travel?view=cab',files=fl,allow_redirects=False); T('one Add creates a cab, a flight and a stay together', all(x in loc(r) for x in ('Cab, flight, stay added',)) and 'Combo Cabs' in ad.get(D+'/travel?view=cab').text and 'Combo Air' in ad.get(D+'/travel?view=flight').text and 'Combo Hotel' in ad.get(D+'/travel?view=hotel').text, loc(r))
+fl2=[x for x in fl if x[0]!='kinds' and x[0]!='guest_id']
+r=ad.s.post(B+D+'/travel?view=cab',files=fl2,allow_redirects=False); T('adding with no guest or no kind is refused', 'error' in loc(r), loc(r))
 pg=at.get('/portal/demo-summit-2027').text
 T('guest sees the cab as a card in the itinerary', 'bk-cab' in pg and 'Metro Cabs' in pg and 'Jaipur Airport' in pg and 'Main Hall' in pg, re.findall(r'bk-[a-z]+',pg)[:5])
 T('guest sees driver name, phone link and vehicle', ('Mahesh Singh' in pg or 'Ramesh Kumar' in pg or 'Dev Driver' in pg) and 'href="tel:' in pg and 'RJ14' in pg)
@@ -459,8 +466,8 @@ send(ad,HH,hf,{'full_name':'Host Harsh','email':'harsh.host@example.test','phone
 tcab=ad.get(D+'/travel?view=cab').text.replace('<!-- -->','')
 T('travel picker lists hosts next to guests', 'Host Harsh (host)' in tcab and 'Choose a guest or host' in tcab)
 hid=re.search(r'<option value="([0-9a-f-]{36})">Host Harsh \(host\)',tcab)
-cf=form(ad,D+'/travel?view=cab',['guest_id','provider','driver_name'])
-r=send(ad,D+'/travel?view=cab',cf,{**base,'guest_id':hid.group(1) if hid else '','reference':'MC-host'}); T('cab booked for a host', 'Cab added' in loc(r), loc(r))
+cf=form(ad,D+'/travel?view=cab',['guest_id','kinds','cab__provider'])
+r=send(ad,D+'/travel?view=cab',cf,C_(guest_id=hid.group(1) if hid else '',reference='MC-host')); T('cab booked for a host', 'Cab added' in loc(r), loc(r))
 tcab=ad.get(D+'/travel?view=cab').text.replace('<!-- -->','')
 T('host booking is listed with a host mark', 'Host Harsh' in tcab and 'MC-host' in tcab and '· host' in tcab)
 itp=ad.get(D+'/itinerary').text.replace('<!-- -->','')

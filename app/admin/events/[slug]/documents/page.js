@@ -48,7 +48,7 @@ export default async function DocumentsTab({ params, searchParams }) {
           </span>
         </div>
         <table className="tbl-pad sticky-first wide-tbl doc-tbl">
-          <thead><tr><th>Guest / host</th><th>Document</th><th>Link</th><th>Upload</th><th className="ctr">Checked</th></tr></thead>
+          <thead><tr><th>Guest / host</th><th>Document</th><th>Link</th><th>Upload</th><th className="ctr">Pre-check-in done</th></tr></thead>
           <tbody>
             {shown.map((p) => {
               const byType = Object.fromEntries(p.docs.map((d) => [d.type, { id: d.id, status: d.status, file: d.file, size: d.size, note: d.note }]));
@@ -62,7 +62,7 @@ export default async function DocumentsTab({ params, searchParams }) {
                     <form id={uf} action={uploadDocumentForGuest} className="doc-up one">
                       <Hid eventId={e.id} tab="documents" extra={{ guest_id: p.guest_id }} />
                       <input name="file" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" aria-label="File" required />
-                      <label className="small" title="Tick to confirm the guest agreed that we keep it for check-in"><input type="checkbox" name="consent" /> Agreed</label>
+                      <input type="hidden" name="consent" value="on" />
                       <button className="small" style={{ marginTop: 0 }}>Upload</button>
                     </form>
                   </td>
@@ -70,7 +70,7 @@ export default async function DocumentsTab({ params, searchParams }) {
                     {p.docs.length ? (
                       <form action={setGuestChecked}>
                         <Hid eventId={e.id} tab="documents" extra={{ guest_id: p.guest_id, checked: allChecked ? '0' : '1' }} />
-                        <AutoCheck checked={allChecked} label="Documents checked" />
+                        <AutoCheck checked={allChecked} label="Pre-check-in done" />
                       </form>
                     ) : <span className="muted">–</span>}
                   </td>

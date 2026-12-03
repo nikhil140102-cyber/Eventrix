@@ -244,6 +244,31 @@ export async function addBooking(formData) {
   redirect(bk(e, formData, 'travel', { notice: `${kind === 'cab' ? 'Cab' : kind === 'flight' ? 'Flight' : kind === 'hotel' ? 'Hotel' : 'Booking'} added for ${u.name}.`, view: kind }));
 }
 
+// One "Add" for a guest or host: tick Cab, Flight and/or Stay and hotel, fill in each, and one booking per ticked kind is added together.
+// Each kind's fields are sent with the kind in front of the name (cab__provider, flight__reference, hotel__starts_at ...).
+export async function addTripEntries(formData) {
+  const e = await eventById(str(formData, 'event_id'));
+  await guard('travel.manage', e.id);
+  const u = await pickPerson(e.id, formData);
+  const kinds = [...new Set(formData.getAll('kinds').map(String))].filter((k) => ['cab', 'flight', 'hotel'].includes(k));
+  if (!u) redirect(bk(e, formData, 'travel', { error: 'Choose a guest or host.' }));
+  if (!kinds.length) redirect(bk(e, formData, 'travel', { error: 'Tick at least one of Cab, Flight or Stay and hotel.' }));
+  const get = (k, n) => str(formData, `${k}__${n}`);
+  await db.tx(async (t) => {
+    for (const k of kinds) {
+      const status = BOOKING_STATUS.includes(get(k, 'status')) ? get(k, 'status') : 'booked';
+      const cab = CAB_COLS.map((c) => (k === 'cab' ? get(k, c).slice(0, 200) : ''));
+      await t.query(
+        `insert into travel_bookings (event_id, user_id, kind, provider, reference, details, starts_at, ends_at, status, from_place, to_place, driver_name, driver_phone, vehicle_no, guest_id) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
+        [e.id, u.user_id, k, get(k, 'provider'), get(k, 'reference'), get(k, 'details'), fromInput(get(k, 'starts_at')), fromInput(get(k, 'ends_at')), status, ...cab, u.guest_id]
+      );
+    }
+  });
+  const names = { cab: 'cab', flight: 'flight', hotel: 'stay' };
+  const what = kinds.map((k) => names[k]).join(', ');
+  redirect(bk(e, formData, 'travel', { notice: `${what.charAt(0).toUpperCase()}${what.slice(1)} added for ${u.name}.`, view: kinds[0] }));
+}
+
 export async function updateBooking(formData) {
   const e = await eventById(str(formData, 'event_id'));
   await guard('travel.manage', e.id);

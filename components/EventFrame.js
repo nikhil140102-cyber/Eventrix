@@ -29,10 +29,10 @@ const TABS = [
 // Cab, Flight and Hotel live inside the Itinerary tab. Their pages keep their own addresses; this is the menu that joins them to it.
 // [key, label, module that must be on, path under the event]
 const ITINERARY_MENU = [
-  ['schedule', 'Schedule', 'itinerary', 'itinerary'],
   ['cab', 'Cab', 'cab', 'travel?view=cab'],
-  ['flight', 'Flights', 'flight', 'travel?view=flight'],
-  ['hotel', 'Hotels', 'hotel', 'travel?view=hotel'],
+  ['flight', 'Flight', 'flight', 'travel?view=flight'],
+  ['hotel', 'Stay & hotel', 'hotel', 'travel?view=hotel'],
+  ['schedule', 'Schedule', 'itinerary', 'itinerary'],
   ['options', 'Flight & hotel options', 'hotel_flight', 'hotel'],
   ['cabs', 'Cab list & quotes', 'cab', 'cab'],
 ];
@@ -81,6 +81,7 @@ export default async function EventFrame({ event, tab = '', sp = {}, children })
   const inItinerary = tab === 'itinerary' || Boolean(SUB_PAGES[tab]);
   const menu = ITINERARY_MENU.filter(([, , f, path]) => features.has(f) && (path === 'itinerary' ? shown.has('itinerary.manage') : shown.has('travel.manage')));
   const firstBooking = ['cab', 'flight', 'hotel'].find((k) => features.has(k)) || 'cab';
+  const landing = ['cab', 'flight', 'hotel'].some((k) => features.has(k)) && shown.has('travel.manage') ? `travel?view=${firstBooking}` : 'itinerary';
   const activeMenu = tab === 'itinerary' ? 'schedule' : tab === 'travel' ? (['cab', 'flight', 'hotel'].includes(sp.view) ? sp.view : firstBooking) : tab === 'hotel' ? 'options' : tab === 'cab' ? 'cabs' : '';
   return (
     <Dash active={`event:${event.slug}`}>
@@ -95,7 +96,7 @@ export default async function EventFrame({ event, tab = '', sp = {}, children })
       </PageHead>
       <nav className="tabs">
         {TABS.filter(([, , f, perm]) => (!f || anyOn(features, f)) && (!perm || shown.has(perm))).map(([key, label]) => (
-          <Link key={key} href={key ? `${base}/${key}` : base} className={`tab${key === tab || (key === 'itinerary' && inItinerary) ? ' act' : ''}`}>{label}</Link>
+          <Link key={key} href={key === 'itinerary' ? `${base}/${landing}` : key ? `${base}/${key}` : base} className={`tab${key === tab || (key === 'itinerary' && inItinerary) ? ' act' : ''}`}>{label}</Link>
         ))}
       </nav>
       {inItinerary && menu.length > 1 ? (

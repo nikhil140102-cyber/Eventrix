@@ -3,7 +3,7 @@ import EventFrame, { Hid, loadAdminEvent } from '@/components/EventFrame.js';
 import * as A from '@/app/actions/admin.js';
 import { db } from '@/lib/db.js';
 import { can } from '@/lib/permissions.js';
-import { TASK_STATUS, PRIORITIES, taskVisible, FLOW_STAGES } from '@/lib/plan.js';
+import { TASK_STATUS, taskVisible, FLOW_STAGES } from '@/lib/plan.js';
 import { FEATURES, eventFeatures } from '@/lib/features.js';
 import { IconSelect, DateSelect } from '@/components/PlanControls.js';
 import { Person, Plus, Save, StatusIcon, Trash } from '@/components/icons.js';
@@ -157,7 +157,7 @@ export default async function PlanBoard({ params, searchParams, mode = 'plan' })
         <div className="form-grid">
           <div><label htmlFor="g_name">{isList ? 'Section name' : 'Stage name'}</label><input id="g_name" name="name" required placeholder="e.g. Sponsors" /></div>
           <div><label htmlFor="g_desc">What it is for</label><input id="g_desc" name="description" /></div>
-          <div><label htmlFor="g_prio">Priority</label><select id="g_prio" name="priority" defaultValue="2">{PRIORITIES.map(([n, l]) => <option key={n} value={n}>{l}</option>)}</select></div>
+          <input name="priority" type="hidden" defaultValue="2" />
           <div><label htmlFor="g_due">Due</label><input id="g_due" name="due_on" type="date" /></div>
         </div>
         <button>{isList ? 'Add section' : 'Add stage'}</button>

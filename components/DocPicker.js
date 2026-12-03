@@ -48,7 +48,7 @@ export function AutoCheck({ checked, label }) {
       className="doc-check"
       defaultChecked={checked}
       aria-label={label}
-      title={checked ? 'Checked. Untick to undo.' : 'Tick once their documents are checked'}
+      title={checked ? 'Pre-check-in done. Untick to undo.' : 'Tick once their pre-check-in documents are done'}
       onChange={(e) => e.currentTarget.form.requestSubmit()}
     />
   );
