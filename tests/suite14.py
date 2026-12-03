@@ -346,10 +346,15 @@ T('checklist: no stage order box, depends-on link or Group / Shown when lines', 
 tf=[f for f in ad.forms(D+'/checklist?phase=post') if f[1].get('title')=='Send thanks' and f[1].get('id')]
 T('checklist: hidden values still ride along (group, module, depends on)', bool(tf) and all(k in tf[0][1] for k in ('grp','module','depends_on')), tf[0][1].keys() if tf else 'no task form')
 pk=ad.get(D+'/plan').text
-T('plan keeps its stage list, order box and Group / Shown when', 'class="steps"' in pk and 'aria-label="Order"' in pk and 'Shown when' in pk, '')
+T('plan keeps its stage list and order box; Group / Shown when are hidden', 'class="steps"' in pk and 'aria-label="Order"' in pk and 'Shown when' not in pk and 'aria-label="Group"' not in pk, '')
+T('plan: Depends on is a text box with a label (no link symbol)', 'placeholder="Depends on"' in pk and 'class="datebox' in pk and 'aria-label="Depends on"' in pk, '')
+pt=[f for f in ad.forms(D+'/plan') if f[1].get('title') and f[1].get('id') and 'status' in f[1]]
+T('plan: hidden group / module still posted with the task', bool(pt) and all(k in pt[0][1] for k in ('grp','module','depends_on','due_on')), pt[0][1].keys() if pt else 'no task form')
+r=send(ad,D+'/plan',pt[0],{'depends_on':'Venue contract'}) if pt else None
+T('plan: Depends on saves', r is not None and 'Venue contract' in ad.get(D+'/plan').text, '')
 # documents tab
 dt=ad.get(D+'/documents').text
-T('documents: one column per document type, a Checked column, no Documents column', all(f'<th>{x}</th>' in dt for x in ('Aadhaar','PAN','Passport','Other ID')) and 'Checked</th>' in dt and '<th>Documents</th>' not in dt, '')
+T('documents: one Document drop-down column, a Link column, Upload and Checked; no per-type columns', all(f'<th>{x}</th>' in dt for x in ('Document','Link','Upload')) and 'Checked</th>' in dt and '<th>Aadhaar</th>' not in dt and '<th>Documents</th>' not in dt, '')
 T('documents: upload for them is one compact line (no verified checkbox)', 'name="verified"' not in dt and 'doc-up one' in dt, '')
 up_f=[f for f in ad.forms(D+'/documents') if 'doc_type' in f[1] and 'registration_id' in f[1]]
 if up_f:
@@ -357,17 +362,31 @@ if up_f:
     fl={up_f[0][0]:(None,''),**{k:(None,str(v)) for k,v in up_f[0][1].items() if k!='file'},'doc_type':(None,'pan'),'consent':(None,'on'),'file':('pan.png',png,'image/png')}
     ad.s.post(B+D+'/documents',files=fl,allow_redirects=False)
     dt=ad.get(D+'/documents').text
-    T('documents: the PAN shows as a View link in the PAN column', re.search(r'href="/documents/[0-9a-f-]{36}"[^>]*>View',dt) is not None, '')
+    T('documents: the uploaded PAN is marked in the drop-down and has a View link', re.search(r'href="/documents/[0-9a-f-]{36}"[^>]*>View',dt) is not None and 'PAN (uploaded)' in dt, '')
     cf=[f for f in ad.forms(D+'/documents') if f[1].get('checked')=='1' and f[1].get('registration_id')==up_f[0][1]['registration_id']]
     T('documents: Checked tick is offered for that guest', bool(cf), '')
     if cf:
         r=send(ad,D+'/documents',cf[0]); T('ticking marks them checked', 'Marked as checked' in loc(r), loc(r))
         dt=ad.get(D+'/documents').text
-        T('the tick now shows and can be undone', 'button class="tick on"' in dt, '')
+        T('the checkbox is now ticked', re.search(r'<input[^>]*class="doc-check"[^>]*checked',dt) is not None or re.search(r'checked=""[^>]*class="doc-check"',dt) is not None, '')
         cf2=[f for f in ad.forms(D+'/documents') if f[1].get('checked')=='0']
         r=send(ad,D+'/documents',cf2[0]); T('undo works', 'Check removed' in loc(r), loc(r))
     r=at.s.post(B+D+'/documents',files={cf[0][0]:(None,''),**{k:(None,str(v)) for k,v in cf[0][1].items()}},allow_redirects=False) if cf else None
     T('an attendee cannot tick documents by replaying the action', r is None or 'Marked as checked' not in loc(r), '')
 else:
     T('documents upload form found', False, '')
+
+hf=form(ad,G,['invited_by'],lacks=('id',))
+send(ad,G,hf,{'full_name':'Row Test Host','email':'rowhost@example.test','side':'host','status':'confirmed'})
+send(ad,G,hf,{'full_name':'Row Test Guest','email':'rowguest@example.test','side':'guest','status':'confirmed'})
+# ---- registration/guest/host tables: Type column gone, stat cards on Registrations, read-only until Edit
+rg=ad.get(D+'/registrations').text
+T('registrations: stat cards (Registered, Confirmed, Pending, Waitlisted, Attended, Companies)', all(f'<span>{x}</span>' in rg for x in ('Registered','Confirmed','Pending','Waitlisted','Attended','Companies')), '')
+for pth in ('/guests','/hosts'):
+    t=ad.get(D+pth).text
+    T(f'{pth[1:]}: no Type column', '<th>Type</th>' not in t, '')
+    T(f'{pth[1:]}: rows keep their side as a hidden value', 'type="hidden" name="side"' in t or 'name="side" type="hidden"' in t, '')
+T('hosts: stat cards include Companies', '<span>Companies</span>' in ad.get(D+'/hosts').text, '')
+T('guest, host and registration rows use the Edit button that opens the row', 'aria-label="Edit"' in rg and 'aria-label="Edit"' in ad.get(G).text and 'aria-label="Edit"' in ad.get(D+'/hosts').text, '')
+T('the add forms still have a Type choice', 'id="g_side"' in ad.get(G).text, '')
 print(f'PASSED {P} FAILED {F}')

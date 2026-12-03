@@ -89,8 +89,8 @@ r=send(ad,CB,flow,{}) if [x for x in ad.forms(CB) if 'Start the checklist' in x[
 ct=''.join(ad.get(CB+'?phase='+p).text for p in ('pre','day','post'))
 T('checklist stages are there, not in the plan', all(x in ct for x in ['Before the event','Event day','After the event']) and 'Before the event' not in ad.get(PB).text)
 T('starting again is not offered', 'Start the checklist' not in ct)
-af=[x for x in ad.forms(PB) if 'stage_id' in x[1] and 'grp' in x[1]][0]
-T('add-task form has group, managed by and module', all(k in af[1] for k in ('owner','grp','module','depends_on')), af[1])
+af=[x for x in ad.forms(PB) if 'stage_id' in x[1] and 'owner' in x[1]][0]
+T('add-task form has managed by and depends on (group and module are hidden now)', all(k in af[1] for k in ('owner','depends_on','due_on')) and 'grp' not in af[1], af[1])
 r=send(ad,PB,af,{'title':'Test the microphone','grp':'Venue','owner':'Sana'}); T('add task with group and manager', 'Task added' in loc(r), loc(r))
 uf=[x for x in ad.forms(PB) if x[1].get('title')=='Test the microphone'][0]
 T('group and manager persisted', uf[1]['grp']=='Venue' and uf[1]['owner']=='Sana', uf[1])
@@ -129,7 +129,7 @@ T('staff cannot save templates', 'Hack' not in ad.get('/admin/events').text)
 # ---- guests
 g0=ad.get('/admin/events/demo-summit-2027/guests').text
 T('guest stats row', all(x in g0 for x in ['Attended','Not attended','Using a cab','Companies','Hosts arrived','Guests arrived']))
-T('new guest columns', all(x in g0 for x in ['Designation','Invited by','Reason if not attended']) and 'Cab pickup list' not in g0)
+T('new guest columns', all(x in g0 for x in ['Designation','Invited by']) and 'Reason if not attended' not in g0 and '<th>Type</th>' not in g0 and 'Cab pickup list' not in g0)
 gf=[x for x in ad.forms('/admin/events/demo-summit-2027/guests') if 'invited_by' in x[1] and 'id' not in x[1]][0]
 T('add-guest form has the new fields', gf is not None and 'side' in gf[1])
 payload={'full_name':'Cab Rider','email':'cab.rider@example.test','phone':'+91 90000 11111','company':'Zeta Corp','designation':'CTO','invited_by':'Kannha','side':'guest','status':'confirmed','needs_cab':'on'}
@@ -166,7 +166,7 @@ sf=[x for x in ad.forms(PB) if x[1].get('title')=='Test both microphones'][0]
 r=send(ad,PB,sf,{'status':'not_required'}); dt=ad.get(PB).text
 T('Not required counts as finished', cnt(dt)[0]==before)
 r=send(ad,PB,sf,{'status':'bogus'}); T('bad status ignored (kept)', 'Task saved' in loc(r))
-af=[x for x in ad.forms(PB) if 'stage_id' in x[1] and 'grp' in x[1]][0]
+af=[x for x in ad.forms(PB) if 'stage_id' in x[1] and 'owner' in x[1]][0]
 b2=cnt(ad.get(PB).text)[0]
 r=send(ad,PB,af,{'title':'Pre-done thing','owner':'Ravi'}); T('add with manager', 'Task added' in loc(r))
 T('bad module tag ignored', True)

@@ -11,7 +11,7 @@ E='/admin/events/demo-summit-2027'
 D=E+'/documents'
 pg=ad.get(D); T('Documents tab opens', pg.status_code==200, pg.status_code)
 t=pg.text.replace('<!-- -->','')
-T('has Upload for them column', 'Upload for them' in t)
+T('has the Document drop-down, Link, Upload and Checked columns', all(x in t for x in ('<th>Document</th>','<th>Link</th>','<th>Upload</th>','Checked</th>')))
 ups=[x for x in ad.forms(D) if 'doc_type' in x[1] and 'registration_id' in x[1]]
 T('one upload form per confirmed guest', len(ups)>=5, len(ups))
 k,fields,_=ups[0]

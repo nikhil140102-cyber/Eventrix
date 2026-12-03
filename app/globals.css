@@ -610,3 +610,33 @@ table.doc-tbl th.ctr, table.doc-tbl td.ctr { text-align: center; }
 .doc-more form { position: absolute; z-index: 5; right: 0; top: 100%; width: 210px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px; box-shadow: 0 10px 26px rgba(28, 27, 46, .18); display: grid; gap: 8px; white-space: normal; }
 button.tick { width: 26px; height: 26px; min-width: 0; padding: 0; margin: 0; border-radius: 7px; border: 1.5px solid var(--line); background: var(--card); color: #fff; font-size: 15px; line-height: 1; box-shadow: none; }
 button.tick.on { background: #2f9d62; border-color: #2f9d62; }
+
+/* Plan and checklist rows: "Depends on" and the due date are visible boxes, not bare symbols */
+.task input.dep-box, .task input.dep-box:not(:focus) { border-color: var(--line); background: #fff; width: 170px; flex: 0 1 170px; }
+.task input.dep-box:focus { width: 230px; }
+.datebox { position: relative; display: inline-flex; align-items: center; flex: none; }
+.datebox em { position: absolute; left: 10px; font-style: normal; font-size: 12px; font-weight: 600; color: var(--muted); pointer-events: none; }
+.datebox input[type=date], .task .datebox input[type=date], .stage-head .datebox input[type=date] { width: 168px; padding: .35rem .5rem .35rem 42px; border: 1px solid var(--line); background: #fff; font-size: 13px; }
+.datebox.on input[type=date] { color: var(--ink); } .datebox.late input[type=date] { color: var(--red); font-weight: 600; border-color: #e8b4b4; }
+@media (max-width: 760px) { .datebox, .datebox input[type=date], .task input.dep-box { width: 100%; flex: 1 1 100%; } }
+
+/* Registrations, Guests and Hosts: full email and phone visible; rows are read-only until Edit is pressed */
+.guest-tbl { min-width: 1380px; }
+.guest-tbl td:nth-child(2) input { min-width: 250px; } .guest-tbl td:nth-child(3) input { min-width: 170px; }
+table.reg-tbl td.email-cell { max-width: none; overflow: visible; text-overflow: clip; }
+table.reg-tbl td:nth-child(4) input { min-width: 170px !important; }
+table.reg-tbl td:nth-child(3) input { min-width: 150px !important; }
+tr.ro input:not([type=checkbox]):not([type=hidden]), tr.ro select { border-color: transparent !important; background: transparent !important; box-shadow: none; color: var(--ink); opacity: 1; -webkit-text-fill-color: var(--ink); cursor: default; }
+tr.ro select { appearance: none; -webkit-appearance: none; background-image: none !important; padding-right: .5rem; }
+tr.ro input[type=checkbox] { opacity: .85; pointer-events: none; }
+tr.ro input::placeholder { color: var(--muted); -webkit-text-fill-color: var(--muted); }
+tr.editing td { background: #f7f6ff; } tr.editing td.sticky-act { background: #f7f6ff; }
+tr.editing input:not([type=checkbox]), tr.editing select { background: #fff; }
+
+/* Documents tab, one drop-down for the kind of document */
+table.doc-tbl td.doc-guest { min-width: 300px; white-space: normal; }
+table.doc-tbl td.doc-kind select { width: 210px; }
+table.doc-tbl td.doc-kind select.has { font-weight: 600; color: #1f7a45; }
+table.doc-tbl td.doc-cell { min-width: 110px; }
+input.doc-check { width: 20px; height: 20px; margin: 0; cursor: pointer; accent-color: #2f9d62; }
+table.doc-tbl .doc-up.one input[type=file] { min-width: 180px; max-width: 220px; }

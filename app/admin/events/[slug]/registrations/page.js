@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import Act from '@/components/Act.js';
+import RowEdit from '@/components/RowEdit.js';
 import EventFrame, { Hid, loadAdminEvent } from '@/components/EventFrame.js';
 import { Badge } from '@/components/ui.js';
 import * as A from '@/app/actions/admin.js';
@@ -20,7 +21,17 @@ export default async function RegistrationsTab({ params, searchParams }) {
     ['registration.manage', 'registration.export', 'registration.resend_login', 'registration.checkin', 'registration.approve'].map((p) => can(user.id, p, e.id))
   );
   const groups = await db.rows('select id, name from event_groups where event_id = $1 order by position, created_at', [e.id]);
-  const pendingCount = (await db.one(`select count(*)::int as n from registrations where event_id = $1 and status = 'pending'`, [e.id])).n;
+  const sums = await db.one(
+    `select count(*)::int as total,
+            count(*) filter (where r.status = 'confirmed')::int as confirmed,
+            count(*) filter (where r.status = 'pending')::int as pending,
+            count(*) filter (where r.status = 'waitlisted')::int as waitlisted,
+            count(*) filter (where r.status = 'attended')::int as attended,
+            count(distinct lower(nullif(trim(u.company), '')))::int as companies
+       from registrations r join users u on u.id = r.user_id where r.event_id = $1`,
+    [e.id]
+  );
+  const pendingCount = sums.pending;
   const q = String(sp.q || '').trim();
   const status = STATUSES.includes(sp.status) ? sp.status : '';
   const page = Math.max(1, Number(sp.page) || 1);
@@ -37,6 +48,9 @@ export default async function RegistrationsTab({ params, searchParams }) {
 
   return (
     <EventFrame event={e} tab="registrations" sp={sp}>
+      <div className="statrow">
+        {[['Registered', sums.total], ['Confirmed', sums.confirmed], ['Pending', sums.pending], ['Waitlisted', sums.waitlisted], ['Attended', sums.attended], ['Companies', sums.companies]].map(([l, n]) => <div key={l} className="mini"><b>{n}</b><span>{l}</span></div>)}
+      </div>
       {approve && pendingCount > 0 ? (
         <div className="card flat row between">
           <div><b>{pendingCount} {pendingCount === 1 ? 'registration is' : 'registrations are'} waiting for approval.</b><div className="muted small">Accepting sends the access email with a calendar invite. Rejecting tells them politely.</div></div>
@@ -51,7 +65,7 @@ export default async function RegistrationsTab({ params, searchParams }) {
           <span style={{ marginLeft: 'auto' }} className="muted small">{total} {total === 1 ? 'person' : 'people'}</span>
           {exportCsv ? <Link className="btn secondary small" href={`${here.replace('/registrations', '')}/export`}>Download CSV</Link> : null}
         </form>
-        <table className="tbl-pad fit sticky-first wide-tbl">
+        <table className="tbl-pad fit sticky-first wide-tbl reg-tbl">
           <thead><tr><th>Name</th><th>Email</th><th>Company</th><th>Phone</th><th>Status</th>{groups.length ? <th>Group</th> : null}<th className="sticky-act">Actions</th></tr></thead>
           <tbody>
             {regs.map((r) => {
@@ -68,7 +82,7 @@ export default async function RegistrationsTab({ params, searchParams }) {
                   {groups.length ? <td>{manage ? <select form={fid} name="group_id" defaultValue={r.group_id || ''}><option value="">–</option>{groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select> : <span className="muted small">{groups.find((g) => g.id === r.group_id)?.name || '–'}</span>}</td> : null}
                                     <td className="sticky-act">
                     <div className="stack">
-                      {manage ? <form id={fid} action={A.updateRegistration}><Hid eventId={e.id} tab="registrations" id={r.id} /><Act k="edit" /></form> : null}
+                      {manage ? <form id={fid} action={A.updateRegistration}><Hid eventId={e.id} tab="registrations" id={r.id} /><RowEdit /></form> : null}
                       {manage ? <form action={A.removeRegistration}><Hid eventId={e.id} tab="registrations" id={r.id} /><Act k="remove" /></form> : null}
                     </div>
                   </td>

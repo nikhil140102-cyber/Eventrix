@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { Calendar, Flag, Person, StatusIcon } from '@/components/icons.js';
+import { Flag, Person, StatusIcon } from '@/components/icons.js';
 
 // Compact controls for the plan rows: a symbol on screen, the real <select>/<input> invisibly on top so it still posts with the form.
 
@@ -38,13 +38,13 @@ export function PersonSelect({ form, name, defaultValue, people }) {
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const short = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? `${Number(v.slice(8))} ${MONTHS[Number(v.slice(5, 7)) - 1]}` : '');
 
-// A date: calendar symbol, plus the short date when one is set. Clicking opens the browser's date picker.
-export function DateSelect({ form, name, defaultValue, label = 'Due', late = false }) {
+// A due date as a visible box ("Due" + the browser's date field), so it reads as a field and not as a bare symbol.
+export function DateSelect({ form, name, defaultValue, label = 'Due', late = false, text = 'Due' }) {
   const [v, setV] = useState(defaultValue || '');
   return (
-    <span className={`pick date${v ? ' on' : ''}${late ? ' late' : ''}`} title={v ? `${label}: ${short(v)}${late ? ' (overdue)' : ''}` : `${label}: not set`}>
-      <Calendar />{v ? <b>{short(v)}</b> : null}
-      <input form={form} name={name} type="date" value={v} onChange={(e) => setV(e.target.value)} onClick={(e) => { try { e.currentTarget.showPicker(); } catch {} }} aria-label={label} />
+    <span className={`datebox${v ? ' on' : ''}${late ? ' late' : ''}`} title={v ? `${label}: ${short(v)}${late ? ' (overdue)' : ''}` : `${label}: not set`}>
+      <em>{text}</em>
+      <input form={form} name={name} type="date" value={v} onChange={(e) => setV(e.target.value)} aria-label={label} />
     </span>
   );
 }

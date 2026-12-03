@@ -1,5 +1,6 @@
 import EventFrame, { Hid, loadAdminEvent } from '@/components/EventFrame.js';
 import Act from '@/components/Act.js';
+import RowEdit from '@/components/RowEdit.js';
 import * as A from '@/app/actions/admin.js';
 import { can } from '@/lib/permissions.js';
 import { db } from '@/lib/db.js';
@@ -20,6 +21,7 @@ export default async function PeopleTab({ params, searchParams, side = 'guest' }
     ['Arrived', count((g) => g.status === 'attended')],
     ['Not attended', count((g) => g.status === 'not_attended')],
     ['Using a cab', count((g) => g.needs_cab)],
+    ['Companies', new Set(guests.map((g) => g.company.trim().toLowerCase()).filter(Boolean)).size],
   ] : [
     ['Attended', count((g) => g.status === 'attended')],
     ['Not attended', count((g) => g.status === 'not_attended')],
@@ -33,27 +35,26 @@ export default async function PeopleTab({ params, searchParams, side = 'guest' }
     <EventFrame event={e} tab={tab} sp={sp}>
       <div className="statrow">{stats.map(([l, n]) => <div key={l} className="mini"><b>{n}</b><span>{l}</span></div>)}</div>
       <div className="card tight">
-        <div className="toolbar"><b>{isHost ? 'Host list' : 'Guest list'}</b><span className="muted small">{isHost ? `${guests.length} ${guests.length === 1 ? 'host' : 'hosts'} from your side. Anyone can be switched between Host and Guest in the Type column.` : `${guests.length} invited guests. Registered attendees are added to the attendee guest list automatically.`}</span></div>
+        <div className="toolbar"><b>{isHost ? 'Host list' : 'Guest list'}</b><span className="muted small">{isHost ? `${guests.length} ${guests.length === 1 ? 'host' : 'hosts'} from your side.` : `${guests.length} invited guests. Registered attendees are added to the attendee guest list automatically.`}</span></div>
         <div className="scroll-x"><table className="tbl-pad guest-tbl sticky-first wide-tbl">
-          <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Company</th><th>Designation</th><th>Invited by</th><th>Type</th><th>Cab</th><th>Status</th><th>Reason if not attended</th><th className="sticky-act">Actions</th></tr></thead>
+          <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Company</th><th>Designation</th><th>Invited by</th><th>Cab</th><th>Status</th><th className="sticky-act">Actions</th></tr></thead>
           <tbody>
             {guests.map((g) => {
               const fid = `g-${g.id}`;
               return (
                 <tr key={g.id}>
-                  <td><input form={fid} name="full_name" defaultValue={g.full_name} style={{ fontWeight: 600 }} disabled={!manage} /></td>
+                  <td><input form={fid} type="hidden" name="side" value={g.side} /><input form={fid} type="hidden" name="absence_reason" value={g.absence_reason || ''} /><input form={fid} name="full_name" defaultValue={g.full_name} style={{ fontWeight: 600 }} disabled={!manage} /></td>
                   <td><input form={fid} name="email" type="email" defaultValue={g.email} placeholder="no email" disabled={!manage} /></td>
                   <td><input form={fid} name="phone" defaultValue={g.phone || ''} placeholder="no phone" disabled={!manage} /></td>
                   <td><input form={fid} name="company" defaultValue={g.company} disabled={!manage} /></td>
                   <td><input form={fid} name="designation" defaultValue={g.designation} disabled={!manage} /></td>
                   <td><input form={fid} name="invited_by" defaultValue={g.invited_by} disabled={!manage} /></td>
-                  <td><select form={fid} name="side" defaultValue={g.side} disabled={!manage}><option value="guest">Guest</option><option value="host">Host</option></select></td>
                   <td><input form={fid} name="needs_cab" type="checkbox" defaultChecked={g.needs_cab} disabled={!manage} aria-label="Needs a cab" /></td>
                   <td><select form={fid} name="status" defaultValue={g.status} disabled={!manage}>{STATUS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></td>
-                  <td><input form={fid} name="absence_reason" defaultValue={g.absence_reason} disabled={!manage} /></td>
+                  
                   <td className="sticky-act">{manage ? (
                     <div className="stack">
-                      {manage ? <form id={fid} action={A.updateGuest}><Hid eventId={e.id} tab={tab} id={g.id} /><Act k="edit" /></form> : null}
+                      {manage ? <form id={fid} action={A.updateGuest}><Hid eventId={e.id} tab={tab} id={g.id} /><RowEdit /></form> : null}
                       {manage ? <form action={A.deleteGuest}><Hid eventId={e.id} tab={tab} id={g.id} /><Act k="remove" /></form> : null}
                     </div>) : null}</td>
                 </tr>

@@ -7,7 +7,7 @@ import { can } from '@/lib/permissions.js';
 import { TASK_STATUS, PRIORITIES, taskVisible, FLOW_STAGES } from '@/lib/plan.js';
 import { FEATURES, eventFeatures } from '@/lib/features.js';
 import { IconSelect, DateSelect } from '@/components/PlanControls.js';
-import { Link as LinkIcon, Person, Plus, Save, StatusIcon, Trash } from '@/components/icons.js';
+import { Person, Plus, Save, StatusIcon, Trash } from '@/components/icons.js';
 
 const day = (d) => (d ? new Date(d).toISOString().slice(0, 10) : '');
 const pretty = (d) => (d ? new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : '');
@@ -39,7 +39,6 @@ export default async function PlanBoard({ params, searchParams, mode = 'plan' })
   // A task tied to a module that is switched off for this event is hidden (and not counted) until the module is back on.
   const tasks = allTasks.filter((t) => taskVisible(t, features));
   const hidden = allTasks.length - tasks.length;
-  const moduleChoices = FEATURES.filter((f) => ['itinerary', 'travel', 'hotel_flight', 'cab', 'budget', 'guest_list', 'documents', 'support', 'feedback', 'polls', 'wall'].includes(f.key));
   const byStage = (id) => tasks.filter((t) => t.stage_id === id);
   const total = tasks.length;
   const done = tasks.filter((t) => t.done).length;
@@ -127,22 +126,13 @@ export default async function PlanBoard({ params, searchParams, mode = 'plan' })
                       <form action={A.toggleTask}><Hid eventId={e.id} tab={tabVal} id={t.id} /><button className={`check${t.done ? ' on' : ''}`} aria-label={t.done ? 'Mark as not done' : 'Mark as done'}>{t.done ? '✓' : ''}</button></form>
                       <input form={tf} name="title" defaultValue={t.title} className="task-title" aria-label="Task" />
                       <IconSelect kind="status" form={tf} name="status" defaultValue={t.status} options={TASK_STATUS} label="Status" />
-                      {isList ? <input form={tf} name="depends_on" type="hidden" defaultValue={t.depends_on} /> : <span className="dep" title={t.depends_on ? `Depends on: ${t.depends_on}` : 'Depends on (client, vendor...)'}><LinkIcon /><input form={tf} name="depends_on" defaultValue={t.depends_on} aria-label="Depends on" className="task-dep" /></span>}
+                      {isList ? <input form={tf} name="depends_on" type="hidden" defaultValue={t.depends_on} /> : <input form={tf} name="depends_on" defaultValue={t.depends_on} aria-label="Depends on" placeholder="Depends on" title="Depends on (client, vendor...)" className="task-dep dep-box" />}
                       <span className="dep who-in" title="Managed by (a person or a team)"><Person /><input form={tf} name="owner" defaultValue={t.owner} aria-label="Managed by" placeholder="Managed by" className="task-dep" /></span>
                       <DateSelect form={tf} name="due_on" defaultValue={day(t.due_on)} late={!!late} />
                       <form id={tf} action={A.updateTask}><Hid eventId={e.id} tab={tabVal} id={t.id} /><button className="small secondary ib" aria-label="Save task" title="Save task"><Save /></button></form>
                       <form action={A.deleteTask}><Hid eventId={e.id} tab={tabVal} id={t.id} /><button className="small danger ib" aria-label="Remove task" title="Remove task"><Trash /></button></form>
-                      {isList ? (
-                        <>
-                          <input form={tf} name="grp" type="hidden" defaultValue={t.grp} />
-                          <input form={tf} name="module" type="hidden" defaultValue={t.module} />
-                        </>
-                      ) : (
-                        <div className="task-meta">
-                          <label>Group<input form={tf} name="grp" defaultValue={t.grp} placeholder="e.g. Registration" aria-label="Group" /></label>
-                          <label>Shown when<select form={tf} name="module" defaultValue={t.module} aria-label="Shown when module is on"><option value="">Always</option>{moduleChoices.map((f) => <option key={f.key} value={f.key}>{f.label} is on</option>)}</select></label>
-                        </div>
-                      )}
+                      <input form={tf} name="grp" type="hidden" defaultValue={t.grp} />
+                      <input form={tf} name="module" type="hidden" defaultValue={t.module} />
                     </div>
                   );
                 })}
@@ -151,16 +141,10 @@ export default async function PlanBoard({ params, searchParams, mode = 'plan' })
                   <Hid eventId={e.id} tab={tabVal} extra={{ stage_id: s.id }} />
                   <span className="check ghost">+</span>
                   <input name="title" placeholder="Add a task" aria-label="New task" required className="task-title" />
-                  {isList ? null : <span className="dep" title="Depends on (client, vendor...)"><LinkIcon /><input name="depends_on" aria-label="Depends on" className="task-dep" /></span>}
+                  {isList ? null : <input name="depends_on" aria-label="Depends on" placeholder="Depends on" title="Depends on (client, vendor...)" className="task-dep dep-box" />}
                   <span className="dep who-in" title="Managed by (a person or a team)"><Person /><input name="owner" aria-label="Managed by" placeholder="Managed by" className="task-dep" /></span>
                   <DateSelect name="due_on" defaultValue="" />
                   <button className="small ib" aria-label="Add task" title="Add task"><Plus /></button>
-                  {isList ? null : (
-                    <div className="task-meta">
-                      <label>Group<input name="grp" placeholder="e.g. Registration" aria-label="Group" /></label>
-                      <label>Shown when<select name="module" defaultValue="" aria-label="Shown when module is on"><option value="">Always</option>{moduleChoices.map((f) => <option key={f.key} value={f.key}>{f.label} is on</option>)}</select></label>
-                    </div>
-                  )}
                 </form>
               </section>
             );

@@ -218,3 +218,8 @@ Vercel limits: a request body can be about 4.5 MB, so uploads and imports are ca
 - Checklist: the round stage summary, the stage order box, the "depends on" link and the Group / Shown when lines are hidden (their values are kept). The Plan tab is unchanged.
 - Registrations, Guests and Hosts: the action column has only Edit (pencil) and Delete. The Check-in column is gone from Registrations (use the Reception desk). Choosing "rejected" in the Status drop-down sends the polite rejection email, like the old cross button did.
 - Documents: one line per guest. Upload for them (type, file, Agreed, Upload) is a single row; each document type has its own column with a View link; the last column is a tick that marks the guest's documents as checked.
+
+## Update 18 (patch 16)
+- Plan and Checklist rows: "Depends on" is a text box and the due date is a visible "Due" date box (no bare link/calendar symbols). Group and "Shown when" are hidden on the Plan too (their values are kept).
+- Registrations, Guests and Hosts: rows are read-only until you press Edit (pencil); the same button then becomes Save (Esc cancels). Phone and email are fully visible. The Type and "Reason if not attended" columns are hidden (values kept). Registrations has stat cards like the Guests page; Hosts adds Companies.
+- Documents: one Document drop-down per guest (uploaded kinds are marked), then the View link, the upload row, and a Checked checkbox that saves as soon as it is ticked.
