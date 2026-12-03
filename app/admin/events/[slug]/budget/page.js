@@ -1,4 +1,5 @@
 import EventFrame, { Hid, loadAdminEvent } from '@/components/EventFrame.js';
+import RowEdit from '@/components/RowEdit.js';
 import Act from '@/components/Act.js';
 import { Stat } from '@/components/ui.js';
 import * as B from '@/app/actions/budget.js';
@@ -69,7 +70,7 @@ export default async function BudgetTab({ params, searchParams }) {
                   <td><input form={fid} name="payment_mode" list="modes" defaultValue={l.payment_mode} disabled={dis} aria-label="Payment mode" style={{ width: 130 }} /></td>
                   {manage ? (
                     <td className="sticky-act"><div className="stack">
-                      <form id={fid} action={B.updateLine}><Hid eventId={e.id} tab="budget" id={l.id} /><Act k="save" /></form>
+                      <form id={fid} action={B.updateLine}><Hid eventId={e.id} tab="budget" id={l.id} /><RowEdit /></form>
                       <form action={B.deleteLine}><Hid eventId={e.id} tab="budget" id={l.id} /><Act k="remove" /></form>
                     </div></td>
                   ) : null}
@@ -139,7 +140,7 @@ export default async function BudgetTab({ params, searchParams }) {
                   <td><input form={fid} name="note" defaultValue={x.note} disabled={dis} aria-label="Note" style={{ minWidth: 140 }} /></td>
                   {manage ? (
                     <td className="sticky-act"><div className="stack">
-                      <form id={fid} action={B.updateExpense}><Hid eventId={e.id} tab="budget" id={x.id} /><Act k="save" /></form>
+                      <form id={fid} action={B.updateExpense}><Hid eventId={e.id} tab="budget" id={x.id} /><RowEdit /></form>
                       <form action={B.deleteExpense}><Hid eventId={e.id} tab="budget" id={x.id} /><Act k="remove" /></form>
                     </div></td>
                   ) : null}

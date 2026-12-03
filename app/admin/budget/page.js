@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import Dash from '@/components/Dash.js';
 import Act from '@/components/Act.js';
+import RowEdit from '@/components/RowEdit.js';
 import * as Q from '@/app/actions/quotes.js';
 import { Alert, PageHead } from '@/components/ui.js';
 import { requireUser } from '@/lib/auth.js';
@@ -52,7 +53,7 @@ export default async function BudgetHome({ searchParams }) {
          from events e order by e.starts_at nulls last, e.created_at desc limit 50`
     ),
   ]);
-  // The three sub-tabs, plus "Other" only when some quote does not belong to any of them.
+  // The four sub-tabs, plus "Other" only when some quote does not belong to any of them.
   const counts = {};
   for (const v of all) counts[tabOfCategory(v.category)] = (counts[tabOfCategory(v.category)] || 0) + 1;
   const tabs = counts.other ? [...QUOTE_TABS, OTHER_TAB] : QUOTE_TABS;
@@ -64,6 +65,14 @@ export default async function BudgetHome({ searchParams }) {
   const link = (p) => `/admin/budget?${new URLSearchParams({ tab: cur.key, ...(cat ? { cat } : {}), ...(q ? { q } : {}), ...(sort !== 'category' ? { sort } : {}), ...(live ? { show: 'live' } : {}), ...p })}`;
   const ret = new URLSearchParams({ tab: cur.key, ...(cat ? { cat } : {}), ...(q ? { q } : {}), ...(sort !== 'category' ? { sort } : {}), ...(live ? { show: 'live' } : {}) }).toString();
   const total = quotes.reduce((n, v) => n + Number(v.amount || 0), 0);
+  const today = new Date().toISOString().slice(0, 10);
+  const stats = [
+    ['Quotes', quotes.length],
+    ['Vendors', new Set(quotes.map((v) => v.vendor.trim().toLowerCase())).size],
+    ['Expired', quotes.filter((v) => v.valid_until && day(v.valid_until) < today).length],
+    ['In use', quotes.filter((v) => v.used > 0).length],
+    ['Together', `₹${inr(total)}`],
+  ];
 
   return (
     <Dash active="budget">
@@ -76,6 +85,10 @@ export default async function BudgetHome({ searchParams }) {
         ))}
       </nav>
 
+      <div className="statrow">
+        {stats.map(([l, n]) => <div key={l} className="mini"><b>{n}</b><span>{l}</span></div>)}
+      </div>
+
       <div className="card tight">
         <div className="toolbar"><b>{cur.label}</b><span className="muted small">{cur.blurb} {quotes.length} {quotes.length === 1 ? 'quote' : 'quotes'}{cat ? ` in ${cat}` : ''}{quotes.length ? ` · ₹${inr(total)} together` : ''}</span></div>
         <form className="toolbar filters" method="get">
@@ -87,7 +100,7 @@ export default async function BudgetHome({ searchParams }) {
           <button className="secondary small" style={{ marginTop: 0 }}>Apply</button>
           {cat || q || live || sort !== 'category' ? <Link className="muted small" href={`/admin/budget?tab=${cur.key}`}>Clear</Link> : null}
         </form>
-        <div className="scroll-x"><table className="tbl-pad sticky-first">
+        <div className="scroll-x"><table className="tbl-pad sticky-first quote-tbl">
           <thead><tr><th>Vendor</th><th>Category</th><th>What it covers</th><th className="num">Amount (₹)</th><th>Per</th><th>Valid until</th><th>Contact</th><th>Phone</th><th>Notes</th><th>Used</th>{manage ? <th className="sticky-act">Actions</th> : null}</tr></thead>
           <tbody>{quotes.map((v) => {
             const fid = `q-${v.id}`;
@@ -106,7 +119,7 @@ export default async function BudgetHome({ searchParams }) {
                 <td className="muted small">{v.used ? `${v.used} ${v.used === 1 ? 'line' : 'lines'}` : '-'}</td>
                 {manage ? (
                   <td className="sticky-act"><div className="stack">
-                    <form id={fid} action={Q.updateQuote}><input type="hidden" name="id" value={v.id} /><input type="hidden" name="ret" value={ret} /><Act k="save" /></form>
+                    <form id={fid} action={Q.updateQuote}><input type="hidden" name="id" value={v.id} /><input type="hidden" name="ret" value={ret} /><RowEdit /></form>
                     <form action={Q.deleteQuote}><input type="hidden" name="id" value={v.id} /><input type="hidden" name="ret" value={ret} /><Act k="remove" /></form>
                   </div></td>
                 ) : null}
@@ -125,7 +138,7 @@ export default async function BudgetHome({ searchParams }) {
           <h2>Add a {cur.label.toLowerCase()} quote</h2>
           <input type="hidden" name="ret" value={ret} />
           <div className="form-grid">
-            <div><label htmlFor="v_vendor">Vendor</label><input id="v_vendor" name="vendor" required placeholder={cur.key === 'gifts' ? 'Gift House' : cur.key === 'meals' ? 'Sharma Caterers' : 'Hotel Raj Palace'} /></div>
+            <div><label htmlFor="v_vendor">Vendor</label><input id="v_vendor" name="vendor" required placeholder={cur.key === 'gifts' ? 'Gift House' : cur.key === 'meals' ? 'Sharma Caterers' : cur.key === 'cabs' ? 'Metro Cabs' : 'Hotel Raj Palace'} /></div>
             <div><label htmlFor="v_cat">Category</label>{choices.length ? <select id="v_cat" name="category" defaultValue={cat || choices[0]}>{choices.map((c) => <option key={c}>{c}</option>)}</select> : <input id="v_cat" name="category" list="qcats" placeholder="Cab" />}</div>
             <div><label htmlFor="v_desc">What it covers</label><input id="v_desc" name="description" placeholder="Lunch and tea for 150" /></div>
             <div><label htmlFor="v_amt">Amount (₹)</label><input id="v_amt" name="amount" inputMode="decimal" placeholder="185000" /></div>

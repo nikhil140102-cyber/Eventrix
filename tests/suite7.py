@@ -18,7 +18,7 @@ T('web address field is gone', 'name="slug"' not in pg and 'Web address' not in 
 T('format select with 3 options', all(x in pg for x in ['Offline (in person)','Online','Hybrid (in person and online)']))
 T('type label reworded', 'Type of event' in pg and 'Kind of event' not in pg)
 T('capacity wording', 'Capacity (seats)' in pg)
-T('sample template is offered', 'name="template_id"' in pg and 'Hybrid conference' in pg)
+T('template picker is gone', 'name="template_id"' not in pg and 'Start from' not in pg)
 
 def mk(title, **d):
     f=ad.find('/admin/events',['title','starts_at'])
@@ -81,56 +81,17 @@ T('email says Online', 'Online' in mb)
 # ics
 ics=g.get('/portal/beta-webinar/calendar.ics') if False else None
 
-# ---- templates ----
-# a customised event to save
-r=ad.s.get(B+'/admin/events/gamma-hybrid/setup'); su=r.text
-T('setup page offers Save as template', 'Save as a template' in su and 'name="template_name"' in su)
-T('staff cannot see template option', 'Save as a template' not in st.get('/staff').text)
-ft=ad.find('/admin/events/gamma-hybrid/setup',['template_name'])
-# edit plan first: rename a stage and add a task so we can check it carries over
-pl=ad.get('/admin/events/gamma-hybrid/plan').text
-r=post(ad,'/admin/events/gamma-hybrid/setup',ft,{'template_name':'Gamma template'})
-T('save as template works', 'notice' in loc(r) and 'Gamma template' in loc(r), loc(r))
-r=post(ad,'/admin/events/gamma-hybrid/setup',ad.find('/admin/events/gamma-hybrid/setup',['template_name']),{'template_name':'Gamma template'})
-T('same name replaces it', 'was updated' in loc(r), loc(r))
-r=post(ad,'/admin/events/gamma-hybrid/setup',ad.find('/admin/events/gamma-hybrid/setup',['template_name']),{'template_name':''})
-T('empty name refused', 'error' in loc(r), loc(r))
-
+# ---- templates are gone from the screens ----
+su=ad.get('/admin/events/gamma-hybrid/setup').text
+T('setup has no Save as template', 'Save as a template' not in su and 'name="template_name"' not in su)
+T('plan has no Save as template', 'Save this plan as a template' not in ad.get('/admin/events/gamma-hybrid/plan').text)
 pg=ad.get('/admin/events').text
-T('template picker appears', 'name="template_id"' in pg and 'Gamma template' in pg)
-T('saved templates list', 'Saved templates' in pg and 'stages' in pg)
-tid=re.search(r'<option value="([0-9a-f-]{36})"[^>]*>Gamma template',pg).group(1)
-# the sample events exist, in each format
+T('events page has no Saved templates', 'Saved templates' not in pg)
 T('sample events present', all(x in pg for x in ['Product Launch Webinar','Annual Partner Conference 2027','Sharma Wedding Celebration','Leadership Off-site, Goa']))
 sw=ad.get('/admin/events/sharma-wedding-celebration').text
 T('sample Other type shows its description', 'Wedding' in sw)
+r=mk('Eps', template_id='not-a-uuid'); T('bad template id still refused', 'error' in loc(r), loc(r))
+r=mk('Delta Summit', starts_at='2028-02-10T10:00', format='hybrid', venue='Mumbai Centre', online_url='https://meet.example.com/d', kind='mice')
+T('plain event still created', '/admin/events/delta-summit/plan' in loc(r), loc(r))
 
-r=mk('Delta Summit', template_id=tid, starts_at='2028-02-10T10:00', format='hybrid', venue='Mumbai Centre', online_url='https://meet.example.com/d', kind='mice')
-T('event from template created', '/admin/events/delta-summit/plan' in loc(r) and 'template' in loc(r), loc(r))
-dp=ad.get('/admin/events/delta-summit/plan').text
-sp=ad.get('/admin/events/gamma-hybrid/plan').text
-nst=lambda t: len(re.findall(r'aria-label="Stage due date"',t))
-T('same number of stages as the source', nst(dp)==nst(sp) and nst(dp)>0, (nst(dp),nst(sp)))
-T('stage names carried over', all(x in dp for x in ['Promote','Run','Wrap up']))
-T('plan dates moved to the new start', '2028-0' in dp, re.findall(r'value="(20\d\d-\d\d-\d\d)"',dp)[:4])
-# features carried over: compare tabs present
-a=set(re.findall(r'/admin/events/gamma-hybrid/([a-z]+)',ad.get('/admin/events/gamma-hybrid').text))
-b=set(re.findall(r'/admin/events/delta-summit/([a-z]+)',ad.get('/admin/events/delta-summit').text))
-T('features carried over (same tabs)', a==b, (a^b))
-T('title/venue are the new ones', 'Mumbai Centre' in ad.get('/admin/events/delta-summit').text)
-
-# forged template id / other org
-r=mk('Eps', template_id='00000000-0000-0000-0000-000000000000'); T('unknown template refused', 'error' in loc(r), loc(r))
-r=mk('Eps2', template_id='not-a-uuid'); T('bad template id refused', 'error' in loc(r), loc(r))
-# staff cannot save/delete templates (forged)
-import requests
-fz=ad.find('/admin/events/gamma-hybrid/setup',['template_name'])
-files={fz[0]:(None,''),**{k:(None,v) for k,v in {**fz[1],'template_name':'Hack'}.items()}}
-r=st.s.post(B+'/admin/events/gamma-hybrid/setup',files=files,allow_redirects=False)
-T('staff forged save is refused', 'Hack' not in ad.get('/admin/events').text)
-# delete template
-fdel=[x for x in ad.forms('/admin/events') if 'id' in x[1] and x[1]['id']==tid][0]
-r=ad.s.post(B+'/admin/events',files={fdel[0]:(None,''),'id':(None,tid)},allow_redirects=False)
-T('delete template works', 'Gamma template' not in ad.get('/admin/events').text)
-T('event made from it still exists', ad.get('/admin/events/delta-summit').status_code==200)
 print(f'PASSED {P} FAILED {F}')

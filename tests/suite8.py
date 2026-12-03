@@ -23,24 +23,14 @@ def mk(title, **d):
     return send(ad,'/admin/events',f,{'title':title,'starts_at':'2027-10-10T10:00','ends_at':'2027-10-10T18:00','kind':'evening','format':'offline','venue':'Hotel X',**d})
 
 pg=ad.get('/admin/events').text
-m=re.search(r'<option value="([0-9a-f-]{36})"[^>]*>Client event checklist \(from Excel\)',pg)
-T('Excel template is offered', bool(m)); tid=m.group(1) if m else ''
-r=mk('Excel Event', template_id=tid); T('event from Excel template', '/admin/events/excel-event/plan' in loc(r), loc(r))
+T('no template picker on New event', 'name="template_id"' not in pg and 'Start from' not in pg and 'Saved templates' not in pg)
+r=mk('Excel Event'); T('event created with the standard plan', '/admin/events/excel-event/plan' in loc(r), loc(r))
 pl=ad.get('/admin/events/excel-event/plan').text
-nst=len(re.findall(r'aria-label="Stage due date"',pl)); ntask=len(re.findall(r'aria-label="Depends on"',pl))-nst*0
-T('23 plan stages', nst==23, nst)
-T('about 170 plan tasks (the 93 event-flow tasks are in the Checklist tab)', 150<=len(re.findall(r'name="status"',pl))<=190, len(re.findall(r'name="status"',pl)))
+T('plan has stages and tasks', len(re.findall(r'aria-label="Stage due date"',pl))>=1 and len(re.findall(r'name="status"',pl))>=1, (len(re.findall(r'aria-label="Stage due date"',pl)),len(re.findall(r'name="status"',pl))))
 T('priority + status selects', 'Priority 1' in pl and 'Work in progress' in pl and 'Not required' in pl)
-T('dependencies carried', 'value="Vanshaj/Kannha"' in pl and 'value="Calling Team"' in pl)
-T('typos fixed in template', 'Singed' not in pl and 'Liqour' not in pl)
-first=re.findall(r'aria-label="Stage due date"[^>]*value="(\d{4}-\d{2}-\d{2})"',pl)[:1]
-T('stage dates follow the event date (45 days before 10 Oct)', first==['2027-08-26'], first)
 T('plan tab has no before / event day / after stages', 'Before the event' not in pl and 'After the event' not in pl)
-cl=ad.get('/admin/events/excel-event/checklist'); T('checklist tab opens', cl.status_code==200, cl.status_code); cl=''.join(ad.get('/admin/events/excel-event/checklist?phase='+p).text for p in ('pre','day','post'))
-T('checklist holds before / event day / after', all(x in cl for x in ['Before the event','Event day','After the event']) and len(re.findall(r'aria-label="Stage due date"',cl))==3)
-T('about 93 checklist tasks', 85<=len(re.findall(r'name="status"',cl))<=100, len(re.findall(r'name="status"',cl)))
-T('checklist tasks carry their group', 'value="Registration"' in cl)
-T('checklist tab has no template card', 'Save this plan as a template' not in cl)
+T('plan tab has no Save as template', 'Save this plan as a template' not in pl and 'save-template' not in pl)
+T('light event has no Checklist tab (feature off)', ad.get('/admin/events/excel-event/checklist').status_code in (302,307,404))
 
 # ---- task tracker
 first_task=re.search(r'<input form="(t-[0-9a-f-]+)" name="title" value="([^"]+)"',pl)
@@ -109,22 +99,6 @@ df=[x for x in ad.forms(PB) if set(x[1])=={'event_id','tab','id'} and x[1]['id']
 r=st.s.post(B+PB,files={df[0]:(None,''),**{k:(None,v) for k,v in df[1].items()}},allow_redirects=False)
 T('staff delete had no effect', len(re.findall(r'aria-label="Task"',ad.get(PB).text))==n_before)
 
-# ---- save as template from the plan tab
-pt=ad.get('/admin/events/excel-event/plan').text
-T('plan tab offers Save as template', 'Save this plan as a template' in pt and 'Save as template' in pt)
-tf=ad.find('/admin/events/excel-event/plan',['template_name'])
-r=send(ad,'/admin/events/excel-event/plan',tf,{'template_name':'My tracker plan'}); T('saved from the plan tab and returns there', '/admin/events/excel-event/plan' in loc(r) and 'My tracker plan' in loc(r), loc(r))
-pg=ad.get('/admin/events').text
-m=re.search(r'<option value="([0-9a-f-]{36})"[^>]*>My tracker plan',pg); T('listed under Start from', bool(m))
-r=mk('From My Plan', template_id=m.group(1), starts_at='2028-03-01T10:00')
-p2=ad.get('/admin/events/from-my-plan/plan').text
-T('same stages', len(re.findall(r'aria-label="Stage due date"',p2))==23, len(re.findall(r'aria-label="Stage due date"',p2)))
-T('priority + dependency kept', 'value="Vendor"' in p2 and 'Vanshaj/Kannha' in p2)
-c2=ad.get('/admin/events/from-my-plan/checklist').text
-T('checklist kept in the template', len(re.findall(r'aria-label="Task"',c2))==len(re.findall(r'aria-label="Task"',ad.get('/admin/events/excel-event/checklist').text)) and 'Before the event' in c2 and 'value="Registration"' in c2)
-tf=ad.find('/admin/events/excel-event/plan',['template_name'])
-r=st.s.post(B+'/admin/events/excel-event/plan',files={tf[0]:(None,''),**{k:(None,v) for k,v in {**tf[1],'template_name':'Hack'}.items()}},allow_redirects=False)
-T('staff cannot save templates', 'Hack' not in ad.get('/admin/events').text)
 
 # ---- guests
 g0=ad.get('/admin/events/demo-summit-2027/guests').text

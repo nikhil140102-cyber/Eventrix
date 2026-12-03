@@ -640,3 +640,9 @@ table.doc-tbl td.doc-kind select.has { font-weight: 600; color: #1f7a45; }
 table.doc-tbl td.doc-cell { min-width: 110px; }
 input.doc-check { width: 20px; height: 20px; margin: 0; cursor: pointer; accent-color: #2f9d62; }
 table.doc-tbl .doc-up.one input[type=file] { min-width: 180px; max-width: 220px; }
+.grid.pair { align-items: start; }
+.grid.pair > .card { margin-bottom: 0; }
+table.quote-tbl td input, table.quote-tbl td select { min-width: 80px; }
+.kind-row { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; margin-bottom: 12px; }
+.kind-row > div:first-child { width: 300px; max-width: 100%; }
+.kind-row > div + div { flex: 1 1 320px; max-width: 520px; }

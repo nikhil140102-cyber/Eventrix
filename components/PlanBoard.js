@@ -2,7 +2,6 @@ import Link from 'next/link';
 import EventFrame, { Hid, loadAdminEvent } from '@/components/EventFrame.js';
 import * as A from '@/app/actions/admin.js';
 import { db } from '@/lib/db.js';
-import TemplateCard from '@/components/TemplateCard.js';
 import { can } from '@/lib/permissions.js';
 import { TASK_STATUS, PRIORITIES, taskVisible, FLOW_STAGES } from '@/lib/plan.js';
 import { FEATURES, eventFeatures } from '@/lib/features.js';
@@ -19,7 +18,6 @@ export default async function PlanBoard({ params, searchParams, mode = 'plan' })
   const { slug } = await params;
   const sp = await searchParams;
   const { event: e, user } = await loadAdminEvent(slug, 'plan.manage');
-  const canTemplate = await can(user.id, 'event.create');
   const [allStages, everyTask, features] = await Promise.all([
     db.rows('select * from event_stages where event_id = $1 order by position, created_at', [e.id]),
     db.rows('select * from event_tasks where event_id = $1 order by position, created_at', [e.id]),
@@ -75,7 +73,7 @@ export default async function PlanBoard({ params, searchParams, mode = 'plan' })
         <>
           <div className="plan-top">
             <div>
-              <div className="plan-count"><b>{done}</b> of {total} tasks done{canTemplate && !isList ? <a href="#save-template" className="small tpl-link">Save as template</a> : null}</div>
+              <div className="plan-count"><b>{done}</b> of {total} tasks done</div>
               <div className="prog wide"><i style={{ width: `${total ? Math.round((done * 100) / total) : 0}%` }} /></div>
               <div className="chips">{overdue ? <span className="chip st-late">Overdue {overdue}</span> : null}{dueSoon ? <span className="chip st-soon">Due in 7 days {dueSoon}</span> : null}{counts.map(([k, label, n]) => <span key={k} className={`chip st-${k}`}>{label} {n}</span>)}</div>
               {hidden ? <div className="muted small" style={{ marginTop: 6 }}>{hidden} {hidden === 1 ? 'task is' : 'tasks are'} hidden because {hidden === 1 ? 'its module is' : 'their modules are'} switched off in Setup.</div> : null}
@@ -164,7 +162,6 @@ export default async function PlanBoard({ params, searchParams, mode = 'plan' })
         <button>{isList ? 'Add section' : 'Add stage'}</button>
       </form>
 
-      {canTemplate && !isList && stages.length > 0 ? <div id="save-template"><TemplateCard event={e} tab={mode} /></div> : null}
     </EventFrame>
   );
 }

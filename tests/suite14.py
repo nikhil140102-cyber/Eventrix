@@ -143,11 +143,11 @@ r=send(ad,V,vf,{'vendor':'=HYPERLINK("x")','category':'Venue','amount':'₹ 2,40
 r=send(ad,V,vf,{'vendor':'Palace Hotel','category':'Hotel','amount':'1000','ret':'tab=venue'})
 gf=form(ad,GF,['vendor','valid_until'],lacks=('id',))
 r=send(ad,GF,gf,{'vendor':'Gift House','category':'Return gifts','amount':'45000','ret':'tab=gifts'}); T('gift quote added', 'added' in loc(r))
-r=send(ad,M,qf,{'vendor':'Cab Wallah','category':'Cab','amount':'5000','ret':'tab=meals'})
+r=send(ad,M,qf,{'vendor':'Air Wallah','category':'Flights','amount':'5000','ret':'tab=meals'})
 mt=ad.get(M).text; vt=ad.get(V).text; gt=ad.get(GF).text
 T('quotes sit in their own tab', 'value="Sharma Caterers"' in mt and 'value="Cocktail Co"' in mt and 'value="Sharma Caterers"' not in vt and 'value="Gift House"' in gt and 'value="Gift House"' not in mt)
 T('venue amounts parsed', 'value="240000"' in vt)
-T('Other tab appears only for uncategorised kinds', 'tab=other' in ad.get('/admin/budget').text and 'value="Cab Wallah"' in ad.get('/admin/budget?tab=other').text and 'value="Cab Wallah"' not in mt)
+T('Other tab appears only for uncategorised kinds', 'tab=other' in ad.get('/admin/budget').text and 'value="Air Wallah"' in ad.get('/admin/budget?tab=other').text and 'value="Air Wallah"' not in mt)
 T('tab shows count and total', '₹2,75,000 together' in mt or 'together' in mt, re.findall(r'[^>]{0,40}together',mt)[:1])
 r=send(ad,M,qf,{'vendor':'','ret':'tab=meals'}); T('quote needs a vendor', 'enter the vendor' in loc(r))
 # filters
@@ -334,7 +334,7 @@ T('staff cannot duplicate by replaying the action', 'hacked-copy' not in ad.get(
 
 # ---- patch 14b: Setup cards folded, Checklist trimmed, Documents one line per guest
 sp=ad.get(D+'/setup').text
-T('setup: Save as a template card starts folded', re.search(r'class="card folded"[^>]*>(?:<input[^>]*>)*<h2>Save as a template', sp) is not None, '')
+T('setup: Save as a template card is gone', 'Save as a template' not in sp, '')
 T('setup: Others card always starts folded', re.search(r'class="card tight folded"><div class="toolbar"><b>Others', sp) is not None, '')
 # a section and a task in the After tab, so there is something to look at
 af=form(ad,D+'/checklist?phase=post',['stage_id','title'])
@@ -389,4 +389,24 @@ for pth in ('/guests','/hosts'):
 T('hosts: stat cards include Companies', '<span>Companies</span>' in ad.get(D+'/hosts').text, '')
 T('guest, host and registration rows use the Edit button that opens the row', 'aria-label="Edit"' in rg and 'aria-label="Edit"' in ad.get(G).text and 'aria-label="Edit"' in ad.get(D+'/hosts').text, '')
 T('the add forms still have a Type choice', 'id="g_side"' in ad.get(G).text, '')
+
+# ---- patch 17: no template picker, quotes tables, details cards in one row
+npg=ad.get('/admin/events').text
+T('New event has no Start from picker', 'Start from' not in npg and 'name="template_id"' not in npg and 'Saved templates' not in npg)
+bq=ad.get('/admin/budget?tab=venue').text
+T('quotes: stat cards', all(('<span>'+x+'</span>') in bq for x in ('Quotes','Vendors','Expired','In use','Together')))
+T('quotes: Edit button (not Save) per row', bq.count('aria-label="Edit"')>=0 and 'aria-label="Save changes"' not in bq)
+T('quotes: row actions are Edit and Remove only', bq.count('Remove')>=bq.count('name="vendor"')-1)
+eb=ad.get(D+'/budget').text
+T('event budget rows use Edit', 'aria-label="Save changes"' not in eb)
+dp=ad.get(D).text
+T('Details: duplicate and delete share one row', re.search(r'class="grid two pair".{0,600}?<h2>Duplicate this event.*?Delete this event', dp, re.S) is not None, '')
+CB='/admin/budget?tab=cabs'
+cf=form(ad,CB,['vendor','valid_until'],lacks=('id',))
+r=send(ad,CB,cf,{'vendor':'Metro Cabs','category':'Cab','description':'Airport pick-up and drop','amount':'3800','unit':'per car','ret':'tab=cabs'}); T('cab quote added, back on the cab tab', 'added' in loc(r) and 'tab=cabs' in loc(r), loc(r))
+ct=ad.get(CB).text
+T('Cab vendors tab lists it, other tabs do not', 'Cab vendors' in ad.get('/admin/budget').text and 'value="Metro Cabs"' in ct and 'value="Metro Cabs"' not in ad.get(M).text and 'value="Metro Cabs"' not in ad.get('/admin/budget?tab=other').text)
+T('cab tab offers cab categories', all(x in ct for x in ['Cab','Airport transfer','Tempo traveller']))
+sp2=ad.get(D+'/setup').text
+T('Setup: type of event and its description share a row', 'class="kind-row"' in sp2, '')
 print(f'PASSED {P} FAILED {F}')

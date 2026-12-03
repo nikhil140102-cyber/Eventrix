@@ -223,3 +223,8 @@ Vercel limits: a request body can be about 4.5 MB, so uploads and imports are ca
 - Plan and Checklist rows: "Depends on" is a text box and the due date is a visible "Due" date box (no bare link/calendar symbols). Group and "Shown when" are hidden on the Plan too (their values are kept).
 - Registrations, Guests and Hosts: rows are read-only until you press Edit (pencil); the same button then becomes Save (Esc cancels). Phone and email are fully visible. The Type and "Reason if not attended" columns are hidden (values kept). Registrations has stat cards like the Guests page; Hosts adds Companies.
 - Documents: one Document drop-down per guest (uploaded kinds are marked), then the View link, the upload row, and a Checked checkbox that saves as soon as it is ticked.
+
+## Update 19 (patch 17)
+- New event: the "Start from" template picker is gone, and so are the Saved templates list and the Save as a template cards (Setup and Plan). Use "Duplicate this event" on the Details tab instead.
+- Budget and quotes: stat cards (Quotes, Vendors, Expired, In use, Together), rows read-only until the pencil is pressed (then Save), Edit/Delete only in the actions column. The same Edit button is on the event Budget tab's tables. New "Cab vendors" tab (Cab, Airport transfer, Tempo traveller, Bus).
+- Details tab: Duplicate and Delete cards share one row. Setup: Type of event and "What type of event is it?" share one row.

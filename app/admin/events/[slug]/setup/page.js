@@ -17,7 +17,6 @@ export default async function SetupTab({ params, searchParams }) {
   const { event: e } = await loadAdminEvent(slug, 'event.setup');
   const on = await eventFeatures(e.id);
   const me = await getCurrentUser();
-  const canTemplate = me ? await can(me.id, 'event.create') : false;
   const [links, extras, guests] = await Promise.all([
     db.rows('select * from event_landing_links where event_id = $1 order by position', [e.id]),
     db.rows('select x.*, u.full_name from event_extras x left join users u on u.id = x.user_id where x.event_id = $1 order by x.position', [e.id]),
@@ -31,9 +30,7 @@ export default async function SetupTab({ params, searchParams }) {
         <h2>What this event needs</h2>
         <p className="muted small">Switch on only what this event uses. Guests see only those sections. An evening event can be as light as a landing page and feedback, while a one- or two-day MICE or off-site event usually also needs travel, documents and support.</p>
         <Hid eventId={e.id} tab="setup" />
-        <div className="form-grid">
-          <div><KindPicker kinds={KINDS} defaultKind={e.kind} defaultOther={e.kind_other} /></div>
-        </div>
+        <KindPicker kinds={KINDS} defaultKind={e.kind} defaultOther={e.kind_other} row />
         <div className="fgrid one">
           <label className="fcard">
             <input type="checkbox" name="approval_required" defaultChecked={e.approval_required} />
@@ -59,17 +56,6 @@ export default async function SetupTab({ params, searchParams }) {
           <button>Save setup</button>
         </div>
       </form>
-
-      {canTemplate ? (
-        <form action={S.saveAsTemplate} className="card folded">
-          <h2>Save as a template</h2>
-          <p className="muted small">Keep this event&apos;s setup to start future events from it: the type, how it is held, capacity, description, the features above, guest settings and the whole plan (its dates are kept as days before or after the start). The title, dates, venue, online link, guests and registrations are not saved. Saving under a name that already exists replaces that template.</p>
-          <Hid eventId={e.id} tab="setup" />
-          <label htmlFor="template_name">Template name</label>
-          <input id="template_name" name="template_name" required maxLength={60} defaultValue={e.title} />
-          <button>Save as template</button>
-        </form>
-      ) : null}
 
       <div className="card tight">
         <div className="toolbar"><b>Landing pages</b><span className="muted small">The pages where guests register for this event. More than one is fine (for example the Avacast site and a client&apos;s own page).</span></div>
